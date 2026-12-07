@@ -1,0 +1,401 @@
+<div class="harvest-page">
+  <!-- Hero Header -->
+  <header class="harvest-hero">
+    <div class="hero-left">
+      <div class="hero-icon-badge">
+        <mat-icon>eco</mat-icon>
+      </div>
+      <div>
+        <h1 class="hero-title">Harvest Management</h1>
+        <p class="hero-subtitle">Record crop harvest details, compare actual vs estimated yields, and track harvest history.</p>
+      </div>
+    </div>
+
+    <div class="hero-metrics">
+      <div class="kpi-chip">
+        <span class="kpi-label">Records</span>
+        <span class="kpi-value">{{ totalHarvestsCount }}</span>
+      </div>
+      <div class="kpi-chip kpi-green">
+        <span class="kpi-label">Actual Yield</span>
+        <span class="kpi-value">{{ totalActualYield }} Kgs</span>
+      </div>
+      <div class="kpi-chip kpi-amber">
+        <span class="kpi-label">Est. Yield</span>
+        <span class="kpi-value">{{ totalEstimatedYield }} Kgs</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Add / Edit Harvest Form Card -->
+  <section class="harvest-card form-card">
+    <div class="card-header">
+      <div class="card-header-left">
+        <mat-icon class="section-icon">{{ editingHarvestId ? 'edit_note' : 'add_circle_outline' }}</mat-icon>
+        <div>
+          <h2 class="card-title">{{ editingHarvestId ? 'Edit Harvest Record' : 'Add Harvest Details' }}</h2>
+          <p class="card-subtitle">Select a farm and crop to auto-fill sowing date, estimated harvest date, and estimated yield.</p>
+        </div>
+      </div>
+
+      @if (editingHarvestId) {
+      <button mat-stroked-button type="button" class="cancel-edit-btn" (click)="resetForm()">
+        <mat-icon>close</mat-icon>
+        <span>Cancel Edit</span>
+      </button>
+      }
+    </div>
+
+    <form [formGroup]="harvestForm" (ngSubmit)="onSubmit()" class="harvest-form">
+      <!-- Row 1: Farm & Crop Selection -->
+      <div class="form-section-label">Farm & Crop Selection</div>
+      <div class="form-grid two-col">
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Farm</mat-label>
+          <mat-select formControlName="farmId" (selectionChange)="onFarmChange($event.value)" required>
+            @if (isLoadingFarms) {
+            <mat-option disabled>Loading farms...</mat-option>
+            } @else if (farms.length === 0) {
+            <mat-option disabled>No farms found</mat-option>
+            } @else {
+            @for (farm of farms; track farm.farmId) {
+            <mat-option [value]="farm.farmId">
+              {{ farm.farmName }} ({{ farm.farmId }})
+            </mat-option>
+            }
+            }
+          </mat-select>
+          @if (harvestForm.get('farmId')?.hasError('required')) {
+          <mat-error>Please select a farm</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Crop</mat-label>
+          <mat-select formControlName="cropId" (selectionChange)="onCropChange($event.value)" required [disabled]="!harvestForm.get('farmId')?.value">
+            @if (availableCrops.length === 0) {
+            <mat-option disabled>No crops registered for this farm</mat-option>
+            } @else {
+            @for (crop of availableCrops; track crop.cropId) {
+            <mat-option [value]="crop.cropId">
+              {{ crop.cropName }} ({{ crop.cropId }})
+            </mat-option>
+            }
+            }
+          </mat-select>
+          @if (harvestForm.get('cropId')?.hasError('required')) {
+          <mat-error>Please select a crop</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <!-- Row 2: Sowing & Estimates -->
+      <div class="form-section-label">Sowing & Estimated Figures</div>
+
+      <div class="form-grid three-col">
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Sowing Date</mat-label>
+          <input matInput type="date" formControlName="sowingDate" required />
+          @if (harvestForm.get('sowingDate')?.hasError('required')) {
+          <mat-error>Sowing date is required</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Estimated Harvest Date</mat-label>
+          <input matInput type="date" formControlName="estimatedHarvestDate" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Estimated Yield (Kgs)</mat-label>
+          <input matInput type="number" step="0.01" min="0" formControlName="estimatedYield" placeholder="Auto-calculated" />
+          @if (harvestForm.get('estimatedYield')?.hasError('min')) {
+          <mat-error>Estimated yield must be 0 or greater</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <!-- Row 3: Actual Harvest -->
+      <div class="form-section-label">Actual Harvest Details</div>
+      <div class="form-grid two-col">
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Harvest Date</mat-label>
+          <input matInput type="date" formControlName="harvestDate" required />
+          @if (harvestForm.get('harvestDate')?.hasError('required')) {
+          <mat-error>Harvest date is required</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Actual Yield (Kgs)</mat-label>
+          <input matInput type="number" step="0.01" min="0" formControlName="yield" placeholder="Enter harvested yield in Kgs" required />
+          @if (harvestForm.get('yield')?.hasError('required')) {
+          <mat-error>Actual yield is required</mat-error>
+          }
+          @if (harvestForm.get('yield')?.hasError('min')) {
+          <mat-error>Yield must be 0 or greater</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <!-- Actions -->
+      <div class="form-actions">
+        <button mat-raised-button color="primary" type="submit" class="btn-save" [disabled]="harvestForm.invalid || isSaving">
+          @if (isSaving) {
+          <mat-progress-spinner diameter="18" mode="indeterminate" class="btn-spinner"></mat-progress-spinner>
+          } @else {
+          <mat-icon>{{ editingHarvestId ? 'save' : 'check_circle' }}</mat-icon>
+          }
+          <span>{{ isSaving ? 'Saving...' : (editingHarvestId ? 'Update Harvest' : 'Save Harvest Details') }}</span>
+        </button>
+
+        <button mat-stroked-button type="button" class="btn-reset" (click)="resetForm()" [disabled]="isSaving">
+          <mat-icon>refresh</mat-icon>
+          <span>Reset</span>
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Harvest Records Table Card -->
+  <section class="harvest-card list-card">
+    <div class="card-header list-header">
+      <div class="card-header-left">
+        <mat-icon class="section-icon">history</mat-icon>
+        <div>
+          <h2 class="card-title">Harvest History</h2>
+          <p class="card-subtitle">
+            @if (isAdmin) {
+            All recorded harvests across all farms and crops.
+            } @else if (filterFarmId && filterFarmId !== 'ALL') {
+            Recorded harvests for {{ getFarmName(filterFarmId) }}.
+            } @else {
+            Recorded harvests for your farm.
+            }
+          </p>
+        </div>
+      </div>
+
+      <div class="list-filters">
+        <div class="search-box">
+          <mat-icon class="search-icon">search</mat-icon>
+          <input type="text" [(ngModel)]="searchQuery" placeholder="Search harvest ID, farm, crop..." class="search-input" />
+        </div>
+
+        @if (isAdmin) {
+        <select [(ngModel)]="filterFarmId" class="farm-filter-select" aria-label="Filter by farm">
+          <option value="ALL">All Farms</option>
+          @for (farm of farms; track farm.farmId) {
+          <option [value]="farm.farmId">{{ farm.farmName }}</option>
+          }
+        </select>
+        } @else if (farms.length > 1) {
+        <select [(ngModel)]="filterFarmId" class="farm-filter-select" aria-label="Select related farm">
+          @for (farm of farms; track farm.farmId) {
+          <option [value]="farm.farmId">{{ farm.farmName }}</option>
+          }
+        </select>
+        } @else if (farms.length === 1) {
+        <span class="scoped-farm-pill" [matTooltip]="'Showing history for your assigned farm only'">
+          <mat-icon class="scoped-farm-icon">agriculture</mat-icon>
+          <span>{{ farms[0].farmName }}</span>
+        </span>
+        }
+
+        <button type="button" class="refresh-icon-btn" (click)="loadHarvests()" [disabled]="isLoadingList" matTooltip="Refresh records">
+          <mat-icon [class.spinning]="isLoadingList">refresh</mat-icon>
+        </button>
+      </div>
+    </div>
+
+    @if (isLoadingList) {
+    <div class="state-box">
+      <mat-progress-spinner diameter="36" mode="indeterminate"></mat-progress-spinner>
+      <p>Loading harvest records...</p>
+    </div>
+    } @else if (groupedByFarm.length === 0) {
+    <div class="state-box empty-state">
+      <mat-icon class="empty-icon">eco</mat-icon>
+      <h3>No Harvest Records Yet</h3>
+      <p>Use the form above to add your first harvest record.</p>
+    </div>
+    } @else {
+    <div class="farm-groups-stack">
+      @for (farmGroup of groupedByFarm; track farmGroup.farmId) {
+      <div class="farm-history-group">
+        <!-- Farm Group Header (shown once per farm) -->
+        <div class="farm-group-header" (click)="toggleFarmGroupExpand(farmGroup.farmId)">
+          <div class="farm-group-header-left">
+            <div class="farm-group-icon">
+              <mat-icon>agriculture</mat-icon>
+            </div>
+            <div class="farm-group-title-wrap">
+              <div class="farm-group-name-row">
+                <h3 class="farm-group-name">{{ farmGroup.farmName }}</h3>
+                <span class="farm-group-id">{{ farmGroup.farmId }}</span>
+              </div>
+              <div class="farm-group-meta">
+                <span>{{ farmGroup.cropGroups.length }} {{ farmGroup.cropGroups.length === 1 ? 'Crop' : 'Crops' }}</span>
+                <span class="meta-dot">•</span>
+                <span>{{ farmGroup.totalHarvests }} {{ farmGroup.totalHarvests === 1 ? 'Harvest' : 'Harvests' }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="farm-group-header-right">
+            <div class="farm-summary-pills">
+              <span class="farm-pill pill-actual">
+                Actual: <strong>{{ farmGroup.totalActualYield }} Kgs</strong>
+              </span>
+              @if (farmGroup.totalEstimatedYield > 0) {
+              <span class="farm-pill pill-est">
+                Est: <strong>{{ farmGroup.totalEstimatedYield }} Kgs</strong>
+              </span>
+              }
+            </div>
+            <button type="button" class="farm-collapse-btn"
+              [attr.aria-label]="isFarmGroupExpanded(farmGroup.farmId) ? 'Collapse farm history' : 'Expand farm history'"
+              (click)="toggleFarmGroupExpand(farmGroup.farmId); $event.stopPropagation()">
+              <mat-icon>{{ isFarmGroupExpanded(farmGroup.farmId) ? 'keyboard_arrow_up' : 'keyboard_arrow_down' }}</mat-icon>
+            </button>
+          </div>
+        </div>
+
+        <!-- Crops & Harvest Entries Table inside this Farm -->
+        @if (isFarmGroupExpanded(farmGroup.farmId)) {
+        <div class="table-responsive">
+          <table class="harvest-table">
+            <thead>
+              <tr>
+                <th>Harvest ID</th>
+                <th>Crop</th>
+                <th>Sowing Date</th>
+                <th>Est. Harvest Date</th>
+                <th>Harvest Date</th>
+                <th>Est. Yield</th>
+                <th>Actual Yield</th>
+                <th class="actions-col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (group of farmGroup.cropGroups; track group.key) {
+                @if (group.entries.length === 1) {
+                  <!-- Single harvest entry for this Crop -->
+                  <tr>
+                    <td>
+                      <span class="id-badge">{{ group.entries[0].harvestId }}</span>
+                    </td>
+                    <td>
+                      <span class="crop-name-primary">{{ group.cropName }}</span>
+                    </td>
+                    <td>{{ group.sowingDate ? (group.sowingDate | date: 'dd MMM yyyy') : '—' }}</td>
+                    <td>{{ group.estimatedHarvestDate ? (group.estimatedHarvestDate | date: 'dd MMM yyyy') : '—' }}</td>
+                    <td class="date-strong">{{ group.entries[0].harvestDate ? (group.entries[0].harvestDate | date: 'dd MMM yyyy') : '—' }}</td>
+                    <td>{{ group.estimatedYield != null ? (group.estimatedYield + ' Kgs') : '—' }}</td>
+                    <td>
+                      <div class="yield-cell">
+                        <span class="actual-yield-val">{{ group.entries[0].yield != null ? (group.entries[0].yield + ' Kgs') : '—' }}</span>
+                        @if (getYieldVariance(group.entries[0]); as variance) {
+                        <span class="variance-pill" [class.positive]="variance.isPositive" [class.negative]="!variance.isPositive">
+                          {{ variance.label }}
+                        </span>
+                        }
+                      </div>
+                    </td>
+                    <td class="actions-col">
+                      <div class="row-actions">
+                        <button type="button" class="icon-action-btn edit-btn" (click)="editHarvest(group.entries[0])" matTooltip="Edit harvest">
+                          <mat-icon>edit</mat-icon>
+                        </button>
+                        <button type="button" class="icon-action-btn delete-btn" (click)="deleteHarvest(group.entries[0])" matTooltip="Delete harvest">
+                          <mat-icon>delete_outline</mat-icon>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                } @else {
+                  <!-- Multiple harvest entries for this Crop: Grouped Parent Crop Row -->
+                  <tr class="crop-group-row" [class.expanded]="isGroupExpanded(group.key)" (click)="toggleGroupExpand(group.key)">
+                    <td>
+                      <div class="group-toggle-cell">
+                        <button type="button" class="group-expand-btn"
+                          [attr.aria-label]="isGroupExpanded(group.key) ? 'Collapse harvest entries' : 'Expand harvest entries'"
+                          (click)="toggleGroupExpand(group.key); $event.stopPropagation()">
+                          <mat-icon>{{ isGroupExpanded(group.key) ? 'expand_more' : 'chevron_right' }}</mat-icon>
+                        </button>
+                        <span class="group-count-badge">{{ group.entries.length }} Harvests</span>
+                      </div>
+                    </td>
+                    <td>
+                      <span class="crop-name-primary">{{ group.cropName }}</span>
+                    </td>
+                    <td class="constant-val">{{ group.sowingDate ? (group.sowingDate | date: 'dd MMM yyyy') : '—' }}</td>
+                    <td class="constant-val">{{ group.estimatedHarvestDate ? (group.estimatedHarvestDate | date: 'dd MMM yyyy') : '—' }}</td>
+                    <td class="group-date-summary">
+                      @if (group.latestHarvestDate) {
+                      <span>Latest: {{ group.latestHarvestDate | date: 'dd MMM yyyy' }}</span>
+                      } @else {
+                      <span>—</span>
+                      }
+                    </td>
+                    <td class="constant-val">{{ group.estimatedYield != null ? (group.estimatedYield + ' Kgs') : '—' }}</td>
+                    <td>
+                      <div class="yield-cell">
+                        <span class="actual-yield-val group-total-yield">Total: {{ group.totalActualYield }} Kgs</span>
+                        @if (getVarianceFromValues(group.totalActualYield, group.estimatedYield); as variance) {
+                        <span class="variance-pill" [class.positive]="variance.isPositive" [class.negative]="!variance.isPositive">
+                          {{ variance.label }}
+                        </span>
+                        }
+                      </div>
+                    </td>
+                    <td class="actions-col group-actions-cell">
+                      <span class="group-expand-hint">{{ isGroupExpanded(group.key) ? 'Hide' : 'Show' }}</span>
+                    </td>
+                  </tr>
+
+                  <!-- Expanded Child Harvest Entries for this Crop -->
+                  @if (isGroupExpanded(group.key)) {
+                    @for (entry of group.entries; track entry.harvestId || entry.id || $index; let idx = $index) {
+                    <tr class="harvest-sub-row">
+                      <td class="sub-id-cell">
+                        <div class="sub-id-wrap">
+                          <span class="sub-tree-marker"></span>
+                          <span class="id-badge">{{ entry.harvestId }}</span>
+                        </div>
+                      </td>
+                      <td colspan="3" class="sub-entry-meta">
+                        <span class="sub-entry-pill">Harvest #{{ idx + 1 }}</span>
+                      </td>
+                      <td class="date-strong">{{ entry.harvestDate ? (entry.harvestDate | date: 'dd MMM yyyy') : '—' }}</td>
+                      <td class="sub-constant-dash">—</td>
+                      <td>
+                        <div class="yield-cell">
+                          <span class="actual-yield-val">{{ entry.yield != null ? (entry.yield + ' Kgs') : '—' }}</span>
+                        </div>
+                      </td>
+                      <td class="actions-col">
+                        <div class="row-actions">
+                          <button type="button" class="icon-action-btn edit-btn" (click)="editHarvest(entry)" matTooltip="Edit harvest">
+                            <mat-icon>edit</mat-icon>
+                          </button>
+                          <button type="button" class="icon-action-btn delete-btn" (click)="deleteHarvest(entry)" matTooltip="Delete harvest">
+                            <mat-icon>delete_outline</mat-icon>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                    }
+                  }
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+        }
+      </div>
+      }
+    </div>
+    }
+  </section>
+</div>

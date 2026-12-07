@@ -54,7 +54,7 @@
                 </div>
               </div>
               <div class="crop-details-list">
-                <div class="crop-detail-line">Est. Yeild: {{ crop.estYield }}</div>
+                <div class="crop-detail-line">Est. Yield: {{ crop.estYield }}</div>
                 <div class="crop-detail-line">Est. Harvest: {{ crop.estHarvestFormatted }}</div>
               </div>
             </div>
@@ -477,7 +477,7 @@
                   <span class="crop-meta-pill" title="Estimated yield">
                     <mat-icon class="meta-pill-icon">scale</mat-icon>
                     <span class="meta-label">Estimated yield:</span>
-                    <span class="meta-val">{{ getCropEstimatedYield(crop) }}</span>
+                    <span class="meta-val">{{ getCropEstimatedYield(crop, farm) }}</span>
                   </span>
                   @if (farm.crops.length === 1 && getFarmUnseenCount(farm) > 0) {
                   <button type="button" class="btn-mark-farm-seen" (click)="markFarmAsSeen(farm, $event)" [matTooltip]="'Mark all activities & observations as seen'">

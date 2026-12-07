@@ -74,6 +74,7 @@ export class SidebarComponent {
         //{ label: 'navigation.setupCrop', route: '/crop-registration', icon: 'grass' },
         { label: 'actions.addAction', route: '/add-actions', icon: 'add_circle' },
         { label: 'actions.viewActions', route: '/view-actions', icon: 'list' },
+        { label: 'navigation.harvest', route: '/harvest', icon: 'eco' },
         { label: 'navigation.manageFertilizerInventory', route: '/fertilizer-inventory', icon: 'grain' },
         { label: 'navigation.manageDiseaseControlInventory', route: '/disease-control-inventory', icon: 'medical_services' }
       ];
@@ -91,6 +92,7 @@ export class SidebarComponent {
         { label: 'navigation.setupCrop', route: '/crop-registration', icon: 'grass' },
         { label: 'actions.addAction', route: '/add-actions', icon: 'add_circle' },
         { label: 'actions.viewActions', route: '/view-actions', icon: 'list' },
+        { label: 'navigation.harvest', route: '/harvest', icon: 'eco' },
         // {
         //   label: 'Manage',
         //   icon: 'settings',

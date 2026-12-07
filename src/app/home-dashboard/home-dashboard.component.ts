@@ -49,6 +49,7 @@ export interface GroupedObservation {
 export interface CropDashboardItem {
   cropId: string;
   cropName: string;
+  farmId?: string;
   activities: Activity[];
   observations: Observation[];
   groupedActivities: GroupedActivity[];
@@ -68,6 +69,7 @@ export interface CropDashboardItem {
 export interface FarmDashboardItem {
   farmId: string;
   farmName: string;
+  shadeNetArea?: number;
   crops: CropDashboardItem[];
   expanded: boolean;
   selectedCropId: string; // 'ALL' or specific cropId
@@ -131,7 +133,10 @@ export class HomeDashboardComponent implements OnInit, AfterViewInit {
   viewMode: 'overview' | 'allFarms' = 'allFarms';
   selectedOverviewFarmId = '';
   overviewFarmDetails: any = null;
+  farmDetailsMap = new Map<string, any>();
   cropDetailsMap = new Map<string, any>();
+  private loadedFarmDetailIds = new Set<string>();
+  private loadedCropDetailIds = new Set<string>();
   cropMasters: CropMaster[] = [];
   cropMasterMap = new Map<string, CropMaster>();
   usersMap = new Map<string, string>();
@@ -271,7 +276,7 @@ export class HomeDashboardComponent implements OnInit, AfterViewInit {
         // Re-evaluate all loaded crops with master data
         for (const farm of this.farms) {
           for (const crop of farm.crops) {
-            this.populateCropDetails(crop);
+            this.populateCropDetails(crop, this.cropDetailsMap.get(crop.cropId), undefined, farm);
           }
         }
         this.cdr.markForCheck();
@@ -354,30 +359,103 @@ export class HomeDashboardComponent implements OnInit, AfterViewInit {
     // Fetch notes from FarmNotes collection via FarmNoteController
     this.fetchFarmNotes(farmId);
 
-    this.farmService.getFarmById(farmId).subscribe({
-      next: (details) => {
-        this.overviewFarmDetails = details;
-      },
-      error: (err) => {
-        console.warn('Could not load full farm info', err);
-        this.overviewFarmDetails = null;
-      }
-    });
+    if (this.farmDetailsMap.has(farmId)) {
+      this.overviewFarmDetails = this.farmDetailsMap.get(farmId);
+    }
 
     const farm = this.farms.find(f => f.farmId === farmId);
     if (farm) {
+      this.fetchFarmDetails(farm);
       for (const crop of farm.crops) {
-        if (crop.cropId) {
-          this.http.get<any>(`${environment.baseApiUrl}api/Crop/${crop.cropId}`).subscribe({
-            next: (cropData) => {
-              this.cropDetailsMap.set(crop.cropId, cropData);
-              this.populateCropDetails(crop, cropData);
-            },
-            error: () => {}
-          });
+        this.fetchCropDetails(crop, farm);
+      }
+    } else {
+      this.farmService.getFarmById(farmId).subscribe({
+        next: (details) => {
+          const normalized = Array.isArray(details) ? details[0] : ((details as any)?.data || (details as any)?.farm || details);
+          if (normalized) {
+            this.farmDetailsMap.set(farmId, normalized);
+          }
+          this.overviewFarmDetails = normalized || null;
+          this.cdr.markForCheck();
+        },
+        error: (err) => {
+          console.warn('Could not load full farm info', err);
+          this.overviewFarmDetails = null;
+          this.cdr.markForCheck();
+        }
+      });
+    }
+  }
+
+  private fetchFarmDetails(farm: FarmDashboardItem, forceRefresh = false): void {
+    if (!farm?.farmId) return;
+
+    if (!forceRefresh && this.loadedFarmDetailIds.has(farm.farmId)) {
+      const cached = this.farmDetailsMap.get(farm.farmId);
+      if (cached) {
+        const area = this.extractShadeNetArea(cached);
+        if (area !== null) {
+          farm.shadeNetArea = area;
+        }
+        if (farm.farmId === this.selectedOverviewFarmId) {
+          this.overviewFarmDetails = cached;
         }
       }
+      return;
     }
+
+    this.loadedFarmDetailIds.add(farm.farmId);
+    this.farmService.getFarmById(farm.farmId).subscribe({
+      next: (details) => {
+        const normalized = Array.isArray(details) ? details[0] : ((details as any)?.data || (details as any)?.farm || details);
+        if (normalized) {
+          this.farmDetailsMap.set(farm.farmId, normalized);
+        }
+        const area = this.extractShadeNetArea(normalized);
+        if (area !== null) {
+          farm.shadeNetArea = area;
+        }
+        if (farm.farmId === this.selectedOverviewFarmId) {
+          this.overviewFarmDetails = normalized || null;
+        }
+        for (const crop of farm.crops) {
+          this.populateCropDetails(crop, this.cropDetailsMap.get(crop.cropId), undefined, farm);
+        }
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        console.warn(`Could not load full farm info for ${farm.farmId}`, err);
+        if (farm.farmId === this.selectedOverviewFarmId && !this.farmDetailsMap.has(farm.farmId)) {
+          this.overviewFarmDetails = null;
+        }
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  private fetchCropDetails(crop: CropDashboardItem, farm?: FarmDashboardItem, forceRefresh = false): void {
+    if (!crop?.cropId) return;
+
+    if (!forceRefresh && this.loadedCropDetailIds.has(crop.cropId)) {
+      this.populateCropDetails(crop, this.cropDetailsMap.get(crop.cropId), undefined, farm);
+      return;
+    }
+
+    this.loadedCropDetailIds.add(crop.cropId);
+    this.http.get<any>(`${environment.baseApiUrl}api/Crop/${crop.cropId}`).subscribe({
+      next: (cropData) => {
+        const normalized = Array.isArray(cropData) ? cropData[0] : (cropData?.data || cropData);
+        const merged = { ...this.cropDetailsMap.get(crop.cropId), ...(normalized || {}) };
+        this.cropDetailsMap.set(crop.cropId, merged);
+        this.populateCropDetails(crop, merged, undefined, farm);
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.populateCropDetails(crop, this.cropDetailsMap.get(crop.cropId) || null, undefined, farm);
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   get selectedOverviewFarm(): FarmDashboardItem | null {
@@ -581,14 +659,14 @@ export class HomeDashboardComponent implements OnInit, AfterViewInit {
     const defaultYields = ['300Kgs', '250Kgs', '350Kgs'];
 
     return farm.crops.map((crop, idx) => {
-      this.populateCropDetails(crop, this.cropDetailsMap.get(crop.cropId));
+      this.populateCropDetails(crop, this.cropDetailsMap.get(crop.cropId), idx, farm);
       return {
         cropId: crop.cropId,
         cropName: crop.cropName,
         farmerName: this.getCropFarmerName(crop),
         sownOnFormatted: this.getCropSownOn(crop),
         progressPercent: crop.progressPercent ?? (idx === 0 ? 68 : 62),
-        estYield: this.getCropEstimatedYield(crop),
+        estYield: this.getCropEstimatedYield(crop, farm),
         estHarvestFormatted: this.getCropEstimatedHarvest(crop)
       };
     });
@@ -642,11 +720,92 @@ export class HomeDashboardComponent implements OnInit, AfterViewInit {
     return null;
   }
 
-  populateCropDetails(crop: CropDashboardItem, cropData?: any, fallbackIdx?: number): void {
+  private parseNumericValue(val: any): number | null {
+    if (val === undefined || val === null || val === '') return null;
+    if (typeof val === 'number') {
+      return !isNaN(val) && isFinite(val) ? val : null;
+    }
+    const match = String(val).replace(/,/g, '').match(/-?\d+(\.\d+)?/);
+    if (!match) return null;
+    const parsed = parseFloat(match[0]);
+    return !isNaN(parsed) && isFinite(parsed) ? parsed : null;
+  }
+
+  private extractShadeNetArea(data: any): number | null {
+    if (!data) return null;
+    const raw = Array.isArray(data) ? data[0] : (data?.data || data?.farm || data);
+    if (!raw || typeof raw !== 'object') return null;
+    const val = raw.shadeNetArea ?? raw.ShadeNetArea ?? raw.shadenetArea ?? raw.shade_net_area;
+    return this.parseNumericValue(val);
+  }
+
+  private getFarmForCrop(crop: CropDashboardItem, farm?: FarmDashboardItem): FarmDashboardItem | null {
+    if (farm) return farm;
+    if (crop.farmId) {
+      const byId = this.farms.find(f => f.farmId === crop.farmId);
+      if (byId) return byId;
+    }
+    return this.farms.find(f => f.crops.some(c => c.cropId === crop.cropId)) || null;
+  }
+
+  private getFarmShadeNetArea(farm?: FarmDashboardItem | null, cropExtra?: any): number | null {
+    if (farm) {
+      const cached = this.farmDetailsMap.get(farm.farmId);
+      const fromCached = this.extractShadeNetArea(cached);
+      if (fromCached !== null) return fromCached;
+
+      if (farm.farmId === this.selectedOverviewFarmId && this.overviewFarmDetails) {
+        const fromOverview = this.extractShadeNetArea(this.overviewFarmDetails);
+        if (fromOverview !== null) return fromOverview;
+      }
+
+      const direct = this.parseNumericValue(farm.shadeNetArea);
+      if (direct !== null) return direct;
+    }
+    if (cropExtra) {
+      const fromCrop = this.extractShadeNetArea(cropExtra);
+      if (fromCrop !== null) return fromCrop;
+    }
+    return null;
+  }
+
+  private getExpectedYieldFromCropTable(crop: CropDashboardItem, extra?: any): number | null {
+    const master = this.findCropMaster(crop, extra);
+    const masterYield = this.parseNumericValue(
+      master?.expectedYield ?? (master as any)?.ExpectedYield ?? (master as any)?.yield
+    );
+    if (masterYield !== null) {
+      return masterYield;
+    }
+    return this.parseNumericValue(
+      extra?.expectedYield ?? extra?.ExpectedYield ?? (extra as any)?.yield
+    );
+  }
+
+  private formatEstimatedYield(value: number): string {
+    const rounded = Math.round(value * 100) / 100;
+    const formatted = Number.isInteger(rounded) ? String(rounded) : String(Number(rounded.toFixed(2)));
+    return `${formatted} Kgs`;
+  }
+
+  private calculateEstimatedYield(crop: CropDashboardItem, farm?: FarmDashboardItem, extra?: any): string | null {
+    const resolvedFarm = this.getFarmForCrop(crop, farm);
+    const cropExtra = extra || this.cropDetailsMap.get(crop.cropId);
+    const shadeNetArea = this.getFarmShadeNetArea(resolvedFarm, cropExtra);
+    const expectedYield = this.getExpectedYieldFromCropTable(crop, cropExtra);
+
+    if (shadeNetArea !== null && expectedYield !== null) {
+      // Formula: (80% of shadenet area) x Expected Yield from crop table
+      const calculated = 0.8 * shadeNetArea * expectedYield;
+      return this.formatEstimatedYield(calculated);
+    }
+    return null;
+  }
+
+  populateCropDetails(crop: CropDashboardItem, cropData?: any, fallbackIdx?: number, farm?: FarmDashboardItem): void {
     const defaultFarmers = ['Rajendra Soni', 'Pratibha', 'Suresh Patil', 'Mallikarjun'];
     const defaultSownDates = ['12th Aug 2026', '19th Aug 2026', '25th Jul 2026'];
     const defaultHarvestDates = ['18 Dec 2026', '01 Dec 2026', '15 Nov 2026'];
-    const defaultYields = ['300Kgs', '250Kgs', '350Kgs'];
 
     const idx = this.getCropIndex(crop, fallbackIdx);
     const extra = cropData || this.cropDetailsMap.get(crop.cropId);
@@ -690,20 +849,9 @@ export class HomeDashboardComponent implements OnInit, AfterViewInit {
       crop.estimatedHarvest = defaultHarvestDates[idx % defaultHarvestDates.length];
     }
 
-    // Estimated yield: directly take from Crop Master's expected yield
-    const masterYield = master?.expectedYield ?? (master as any)?.ExpectedYield ?? (master as any)?.yield;
-    if (masterYield !== undefined && masterYield !== null && masterYield !== '') {
-      crop.estimatedYield = typeof masterYield === 'number' || !isNaN(Number(masterYield))
-        ? `${masterYield}Kgs`
-        : String(masterYield);
-    } else {
-      const rawYield = extra?.expectedYield ?? extra?.ExpectedYield ?? (extra as any)?.yield;
-      if (rawYield !== undefined && rawYield !== null && rawYield !== '' && !isNaN(Number(rawYield))) {
-        crop.estimatedYield = `${Number(rawYield)}Kgs`;
-      } else {
-        crop.estimatedYield = defaultYields[idx % defaultYields.length];
-      }
-    }
+    // Estimated yield: (80% of shadenet area) x Expected Yield from crop table
+    const calculatedYield = this.calculateEstimatedYield(crop, farm, extra);
+    crop.estimatedYield = calculatedYield ?? undefined;
 
     // Farmer Name & Progress
     crop.farmerName = extra?.farmerName || defaultFarmers[idx % defaultFarmers.length];
@@ -750,24 +898,13 @@ export class HomeDashboardComponent implements OnInit, AfterViewInit {
     return crop.estimatedHarvest || '18 Dec 2026';
   }
 
-  getCropEstimatedYield(crop: CropDashboardItem): string {
-    const extra = this.cropDetailsMap.get(crop.cropId);
-    const master = this.findCropMaster(crop, extra);
-
-    const masterYield = master?.expectedYield ?? (master as any)?.ExpectedYield ?? (master as any)?.yield;
-    if (masterYield !== undefined && masterYield !== null && masterYield !== '') {
-      return typeof masterYield === 'number' || !isNaN(Number(masterYield))
-        ? `${masterYield}Kgs`
-        : String(masterYield);
+  getCropEstimatedYield(crop: CropDashboardItem, farm?: FarmDashboardItem): string {
+    const calculated = this.calculateEstimatedYield(crop, farm);
+    if (calculated !== null) {
+      crop.estimatedYield = calculated;
+      return calculated;
     }
-
-    const rawYield = extra?.expectedYield ?? extra?.ExpectedYield ?? (extra as any)?.yield;
-    if (rawYield !== undefined && rawYield !== null && rawYield !== '' && !isNaN(Number(rawYield))) {
-      return `${Number(rawYield)}Kgs`;
-    }
-    if (crop.estimatedYield) return crop.estimatedYield;
-    this.populateCropDetails(crop);
-    return crop.estimatedYield || '300Kgs';
+    return 'N/A';
   }
 
   getCropFarmerName(crop: CropDashboardItem): string {
@@ -1330,6 +1467,8 @@ export class HomeDashboardComponent implements OnInit, AfterViewInit {
 
   loadDashboardData(): void {
     this.isLoading = true;
+    this.loadedFarmDetailIds.clear();
+    this.loadedCropDetailIds.clear();
     this.dashboardService.getAllFarmCrops().subscribe({
       next: (data: any[]) => {
         if (!Array.isArray(data)) {
@@ -1342,6 +1481,7 @@ export class HomeDashboardComponent implements OnInit, AfterViewInit {
         this.farms = data.map(farm => {
           const farmId = farm.farmId || farm.Id || '';
           const farmName = farm.farmName || farm.FarmName || 'Unnamed Farm';
+          const shadeNetArea = this.extractShadeNetArea(farm) ?? undefined;
 
           // Extract crops
           let cropsList: any[] = [];
@@ -1353,12 +1493,22 @@ export class HomeDashboardComponent implements OnInit, AfterViewInit {
             );
           }
 
+          const farmItem: FarmDashboardItem = {
+            farmId,
+            farmName,
+            shadeNetArea,
+            crops: [],
+            expanded: false,
+            selectedCropId: 'ALL'
+          };
+
           const crops: CropDashboardItem[] = cropsList.map((c, idx) => {
             const cropId = c.cropId || c.Id || c;
             const cropName = c.cropName || c.CropName || 'Unnamed Crop';
             const cropItem: CropDashboardItem = {
               cropId,
               cropName,
+              farmId,
               activities: [],
               observations: [],
               groupedActivities: [],
@@ -1372,17 +1522,13 @@ export class HomeDashboardComponent implements OnInit, AfterViewInit {
             if (typeof c === 'object' && c !== null && cropId) {
               this.cropDetailsMap.set(cropId, { ...this.cropDetailsMap.get(cropId), ...c });
             }
-            this.populateCropDetails(cropItem, typeof c === 'object' ? c : null, idx);
+            this.populateCropDetails(cropItem, typeof c === 'object' ? c : null, idx, farmItem);
             return cropItem;
           });
 
-          return {
-            farmId,
-            farmName,
-            crops,
-            expanded: false,
-            selectedCropId: crops.length > 0 ? crops[0].cropId : 'ALL'
-          };
+          farmItem.crops = crops;
+          farmItem.selectedCropId = crops.length > 0 ? crops[0].cropId : 'ALL';
+          return farmItem;
         });
 
         // Initialize selected overview farm
@@ -1415,6 +1561,9 @@ export class HomeDashboardComponent implements OnInit, AfterViewInit {
 
   private fetchAllCropsData(): void {
     for (const farm of this.farms) {
+      // Fetch full farm details (including shadeNetArea) for every farm
+      this.fetchFarmDetails(farm);
+
       for (const crop of farm.crops) {
         if (!crop.cropId) {
           crop.loadingActivities = false;
@@ -1422,20 +1571,8 @@ export class HomeDashboardComponent implements OnInit, AfterViewInit {
           continue;
         }
 
-        // Fetch crop details if not already cached
-        if (crop.cropId && !this.cropDetailsMap.has(crop.cropId)) {
-          this.http.get<any>(`${environment.baseApiUrl}api/Crop/${crop.cropId}`).subscribe({
-            next: (cropData) => {
-              this.cropDetailsMap.set(crop.cropId, cropData);
-              this.populateCropDetails(crop, cropData);
-            },
-            error: () => {
-              this.populateCropDetails(crop, null);
-            }
-          });
-        } else if (crop.cropId) {
-          this.populateCropDetails(crop, this.cropDetailsMap.get(crop.cropId));
-        }
+        // Fetch full crop details for every crop
+        this.fetchCropDetails(crop, farm);
 
         // Fetch activities
         this.activityService.getByCrop(crop.cropId).subscribe({
