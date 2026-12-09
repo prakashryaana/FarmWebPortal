@@ -53,8 +53,6 @@ export interface HarvestFarmGroup {
   farmName: string;
   cropGroups: HarvestCropGroup[];
   totalHarvests: number;
-  totalActualYield: number;
-  totalEstimatedYield: number;
   latestHarvestDate: string | null;
 }
 
@@ -799,8 +797,6 @@ export class HarvestComponent implements OnInit {
     for (const [farmId, cropGroups] of farmMap.entries()) {
       const first = cropGroups[0];
       const totalHarvests = cropGroups.reduce((sum, cg) => sum + cg.entries.length, 0);
-      const totalActualRaw = cropGroups.reduce((sum, cg) => sum + cg.totalActualYield, 0);
-      const totalEstRaw = cropGroups.reduce((sum, cg) => sum + (cg.estimatedYield || 0), 0);
 
       let latestHarvestDate: string | null = null;
       let latestTime = 0;
@@ -819,8 +815,6 @@ export class HarvestComponent implements OnInit {
         farmName: first.farmName,
         cropGroups,
         totalHarvests,
-        totalActualYield: Math.round(totalActualRaw * 100) / 100,
-        totalEstimatedYield: Math.round(totalEstRaw * 100) / 100,
         latestHarvestDate
       });
     }

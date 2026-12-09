@@ -243,16 +243,6 @@
           </div>
 
           <div class="farm-group-header-right">
-            <div class="farm-summary-pills">
-              <span class="farm-pill pill-actual">
-                Actual: <strong>{{ farmGroup.totalActualYield }} Kgs</strong>
-              </span>
-              @if (farmGroup.totalEstimatedYield > 0) {
-              <span class="farm-pill pill-est">
-                Est: <strong>{{ farmGroup.totalEstimatedYield }} Kgs</strong>
-              </span>
-              }
-            </div>
             <button type="button" class="farm-collapse-btn"
               [attr.aria-label]="isFarmGroupExpanded(farmGroup.farmId) ? 'Collapse farm history' : 'Expand farm history'"
               (click)="toggleFarmGroupExpand(farmGroup.farmId); $event.stopPropagation()">
