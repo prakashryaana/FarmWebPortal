@@ -251,9 +251,10 @@
           </div>
         </div>
 
-        <!-- Crops & Harvest Entries Table inside this Farm -->
+        <!-- Crops & Harvest Entries inside this Farm -->
         @if (isFarmGroupExpanded(farmGroup.farmId)) {
-        <div class="table-responsive">
+        <!-- Desktop Table View -->
+        <div class="table-responsive desktop-harvest-table">
           <table class="harvest-table">
             <thead>
               <tr>
@@ -381,6 +382,67 @@
               }
             </tbody>
           </table>
+        </div>
+
+        <!-- Mobile Card View (unified format for single and multiple harvest entries) -->
+        <div class="mobile-harvest-cards">
+          @for (group of farmGroup.cropGroups; track group.key) {
+          <div class="mobile-crop-card mobile-crop-grouped">
+            <div class="mobile-crop-group-header" (click)="toggleGroupExpand(group.key)">
+              <div class="mobile-crop-group-top">
+                <div class="mobile-crop-title-row">
+                  <mat-icon class="mobile-crop-icon">local_florist</mat-icon>
+                  <span class="crop-name-primary">{{ group.cropName }}</span>
+                  <span class="group-count-badge">
+                    {{ group.entries.length }} {{ group.entries.length === 1 ? 'Harvest' : 'Harvests' }}
+                  </span>
+                </div>
+                <button type="button" class="group-expand-btn"
+                  [attr.aria-label]="isGroupExpanded(group.key) ? 'Collapse harvest entries' : 'Expand harvest entries'"
+                  (click)="toggleGroupExpand(group.key); $event.stopPropagation()">
+                  <mat-icon>{{ isGroupExpanded(group.key) ? 'expand_more' : 'chevron_right' }}</mat-icon>
+                </button>
+              </div>
+
+              <div class="mobile-constant-strip">
+                <span>Sown: <strong>{{ group.sowingDate ? (group.sowingDate | date: 'dd MMM yyyy') : '—' }}</strong></span>
+                <span>Est: <strong>{{ group.estimatedYield != null ? (group.estimatedYield + ' Kgs') : '—' }}</strong></span>
+                <span class="mobile-total-chip">
+                  Total: <strong>{{ group.totalActualYield }} Kgs</strong>
+                  @if (getVarianceFromValues(group.totalActualYield, group.estimatedYield); as variance) {
+                  <span class="variance-pill" [class.positive]="variance.isPositive" [class.negative]="!variance.isPositive">
+                    {{ variance.label }}
+                  </span>
+                  }
+                </span>
+              </div>
+            </div>
+
+            @if (isGroupExpanded(group.key)) {
+            <div class="mobile-sub-entries">
+              @for (entry of group.entries; track entry.harvestId || entry.id || $index; let idx = $index) {
+              <div class="mobile-sub-entry">
+                <div class="mobile-sub-left">
+                  <span class="sub-entry-pill">#{{ idx + 1 }}</span>
+                  <div class="mobile-sub-info">
+                    <span class="mobile-sub-date">{{ entry.harvestDate ? (entry.harvestDate | date: 'dd MMM yyyy') : '—' }}</span>
+                    <span class="mobile-sub-yield">{{ entry.yield != null ? (entry.yield + ' Kgs') : '—' }}</span>
+                  </div>
+                </div>
+                <div class="row-actions">
+                  <button type="button" class="icon-action-btn edit-btn" (click)="editHarvest(entry)" aria-label="Edit harvest">
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                  <button type="button" class="icon-action-btn delete-btn" (click)="deleteHarvest(entry)" aria-label="Delete harvest">
+                    <mat-icon>delete_outline</mat-icon>
+                  </button>
+                </div>
+              </div>
+              }
+            </div>
+            }
+          </div>
+          }
         </div>
         }
       </div>
