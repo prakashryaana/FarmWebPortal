@@ -270,115 +270,81 @@
             </thead>
             <tbody>
               @for (group of farmGroup.cropGroups; track group.key) {
-                @if (group.entries.length === 1) {
-                  <!-- Single harvest entry for this Crop -->
-                  <tr>
-                    <td>
-                      <span class="id-badge">{{ group.entries[0].harvestId }}</span>
-                    </td>
-                    <td>
-                      <span class="crop-name-primary">{{ group.cropName }}</span>
-                    </td>
-                    <td>{{ group.sowingDate ? (group.sowingDate | date: 'dd MMM yyyy') : '—' }}</td>
-                    <td>{{ group.estimatedHarvestDate ? (group.estimatedHarvestDate | date: 'dd MMM yyyy') : '—' }}</td>
-                    <td class="date-strong">{{ group.entries[0].harvestDate ? (group.entries[0].harvestDate | date: 'dd MMM yyyy') : '—' }}</td>
-                    <td>{{ group.estimatedYield != null ? (group.estimatedYield + ' Kgs') : '—' }}</td>
-                    <td>
-                      <div class="yield-cell">
-                        <span class="actual-yield-val">{{ group.entries[0].yield != null ? (group.entries[0].yield + ' Kgs') : '—' }}</span>
-                        @if (getYieldVariance(group.entries[0]); as variance) {
-                        <span class="variance-pill" [class.positive]="variance.isPositive" [class.negative]="!variance.isPositive">
-                          {{ variance.label }}
-                        </span>
-                        }
-                      </div>
-                    </td>
-                    <td class="actions-col">
-                      <div class="row-actions">
-                        <button type="button" class="icon-action-btn edit-btn" (click)="editHarvest(group.entries[0])" matTooltip="Edit harvest">
-                          <mat-icon>edit</mat-icon>
-                        </button>
-                        <button type="button" class="icon-action-btn delete-btn" (click)="deleteHarvest(group.entries[0])" matTooltip="Delete harvest">
-                          <mat-icon>delete_outline</mat-icon>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                } @else {
-                  <!-- Multiple harvest entries for this Crop: Grouped Parent Crop Row -->
-                  <tr class="crop-group-row" [class.expanded]="isGroupExpanded(group.key)" (click)="toggleGroupExpand(group.key)">
-                    <td>
-                      <div class="group-toggle-cell">
-                        <button type="button" class="group-expand-btn"
-                          [attr.aria-label]="isGroupExpanded(group.key) ? 'Collapse harvest entries' : 'Expand harvest entries'"
-                          (click)="toggleGroupExpand(group.key); $event.stopPropagation()">
-                          <mat-icon>{{ isGroupExpanded(group.key) ? 'expand_more' : 'chevron_right' }}</mat-icon>
-                        </button>
-                        <span class="group-count-badge">{{ group.entries.length }} Harvests</span>
-                      </div>
-                    </td>
-                    <td>
-                      <span class="crop-name-primary">{{ group.cropName }}</span>
-                    </td>
-                    <td class="constant-val">{{ group.sowingDate ? (group.sowingDate | date: 'dd MMM yyyy') : '—' }}</td>
-                    <td class="constant-val">{{ group.estimatedHarvestDate ? (group.estimatedHarvestDate | date: 'dd MMM yyyy') : '—' }}</td>
-                    <td class="group-date-summary">
-                      @if (group.latestHarvestDate) {
-                      <span>Latest: {{ group.latestHarvestDate | date: 'dd MMM yyyy' }}</span>
-                      } @else {
-                      <span>—</span>
-                      }
-                    </td>
-                    <td class="constant-val">{{ group.estimatedYield != null ? (group.estimatedYield + ' Kgs') : '—' }}</td>
-                    <td>
-                      <div class="yield-cell">
-                        <span class="actual-yield-val group-total-yield">Total: {{ group.totalActualYield }} Kgs</span>
-                        @if (getVarianceFromValues(group.totalActualYield, group.estimatedYield); as variance) {
-                        <span class="variance-pill" [class.positive]="variance.isPositive" [class.negative]="!variance.isPositive">
-                          {{ variance.label }}
-                        </span>
-                        }
-                      </div>
-                    </td>
-                    <td class="actions-col group-actions-cell">
-                      <span class="group-expand-hint">{{ isGroupExpanded(group.key) ? 'Hide' : 'Show' }}</span>
-                    </td>
-                  </tr>
-
-                  <!-- Expanded Child Harvest Entries for this Crop -->
-                  @if (isGroupExpanded(group.key)) {
-                    @for (entry of group.entries; track entry.harvestId || entry.id || $index; let idx = $index) {
-                    <tr class="harvest-sub-row">
-                      <td class="sub-id-cell">
-                        <div class="sub-id-wrap">
-                          <span class="sub-tree-marker"></span>
-                          <span class="id-badge">{{ entry.harvestId }}</span>
-                        </div>
-                      </td>
-                      <td colspan="3" class="sub-entry-meta">
-                        <span class="sub-entry-pill">Harvest #{{ idx + 1 }}</span>
-                      </td>
-                      <td class="date-strong">{{ entry.harvestDate ? (entry.harvestDate | date: 'dd MMM yyyy') : '—' }}</td>
-                      <td class="sub-constant-dash">—</td>
-                      <td>
-                        <div class="yield-cell">
-                          <span class="actual-yield-val">{{ entry.yield != null ? (entry.yield + ' Kgs') : '—' }}</span>
-                        </div>
-                      </td>
-                      <td class="actions-col">
-                        <div class="row-actions">
-                          <button type="button" class="icon-action-btn edit-btn" (click)="editHarvest(entry)" matTooltip="Edit harvest">
-                            <mat-icon>edit</mat-icon>
-                          </button>
-                          <button type="button" class="icon-action-btn delete-btn" (click)="deleteHarvest(entry)" matTooltip="Delete harvest">
-                            <mat-icon>delete_outline</mat-icon>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                    }
+              <!-- Grouped Parent Crop Row (unified for single and multiple harvest entries) -->
+              <tr class="crop-group-row" [class.expanded]="isGroupExpanded(group.key)" (click)="toggleGroupExpand(group.key)">
+                <td>
+                  <div class="group-toggle-cell">
+                    <button type="button" class="group-expand-btn"
+                      [attr.aria-label]="isGroupExpanded(group.key) ? 'Collapse harvest entries' : 'Expand harvest entries'"
+                      (click)="toggleGroupExpand(group.key); $event.stopPropagation()">
+                      <mat-icon>{{ isGroupExpanded(group.key) ? 'expand_more' : 'chevron_right' }}</mat-icon>
+                    </button>
+                    <span class="group-count-badge">
+                      {{ group.entries.length }} {{ group.entries.length === 1 ? 'Harvest' : 'Harvests' }}
+                    </span>
+                  </div>
+                </td>
+                <td>
+                  <span class="crop-name-primary">{{ group.cropName }}</span>
+                </td>
+                <td class="constant-val">{{ group.sowingDate ? (group.sowingDate | date: 'dd MMM yyyy') : '—' }}</td>
+                <td class="constant-val">{{ group.estimatedHarvestDate ? (group.estimatedHarvestDate | date: 'dd MMM yyyy') : '—' }}</td>
+                <td class="group-date-summary">
+                  @if (group.latestHarvestDate) {
+                  <span>Latest: {{ group.latestHarvestDate | date: 'dd MMM yyyy' }}</span>
+                  } @else {
+                  <span>—</span>
                   }
+                </td>
+                <td class="constant-val">{{ group.estimatedYield != null ? (group.estimatedYield + ' Kgs') : '—' }}</td>
+                <td>
+                  <div class="yield-cell">
+                    <span class="actual-yield-val group-total-yield">Total: {{ group.totalActualYield }} Kgs</span>
+                    @if (getVarianceFromValues(group.totalActualYield, group.estimatedYield); as variance) {
+                    <span class="variance-pill" [class.positive]="variance.isPositive" [class.negative]="!variance.isPositive">
+                      {{ variance.label }}
+                    </span>
+                    }
+                  </div>
+                </td>
+                <td class="actions-col group-actions-cell">
+                  <span class="group-expand-hint">{{ isGroupExpanded(group.key) ? 'Hide' : 'Show' }}</span>
+                </td>
+              </tr>
+
+              <!-- Expanded Child Harvest Entries for this Crop -->
+              @if (isGroupExpanded(group.key)) {
+                @for (entry of group.entries; track entry.harvestId || entry.id || $index; let idx = $index) {
+                <tr class="harvest-sub-row">
+                  <td class="sub-id-cell">
+                    <div class="sub-id-wrap">
+                      <span class="sub-tree-marker"></span>
+                      <span class="id-badge">{{ entry.harvestId }}</span>
+                    </div>
+                  </td>
+                  <td colspan="3" class="sub-entry-meta">
+                    <span class="sub-entry-pill">Harvest #{{ idx + 1 }}</span>
+                  </td>
+                  <td class="date-strong">{{ entry.harvestDate ? (entry.harvestDate | date: 'dd MMM yyyy') : '—' }}</td>
+                  <td class="sub-constant-dash">—</td>
+                  <td>
+                    <div class="yield-cell">
+                      <span class="actual-yield-val">{{ entry.yield != null ? (entry.yield + ' Kgs') : '—' }}</span>
+                    </div>
+                  </td>
+                  <td class="actions-col">
+                    <div class="row-actions">
+                      <button type="button" class="icon-action-btn edit-btn" (click)="editHarvest(entry)" matTooltip="Edit harvest">
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                      <button type="button" class="icon-action-btn delete-btn" (click)="deleteHarvest(entry)" matTooltip="Delete harvest">
+                        <mat-icon>delete_outline</mat-icon>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
                 }
+              }
               }
             </tbody>
           </table>
