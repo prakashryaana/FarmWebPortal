@@ -22,6 +22,7 @@ export class HarvestService {
       cropName: raw.cropName ?? raw.CropName,
       sowingDate: raw.sowingDate ?? raw.SowingDate ?? '',
       yield: raw.yield ?? raw.Yield ?? null,
+      numberOfBags: raw.numberOfBags ?? raw.NumberOfBags ?? raw.noOfBags ?? raw.NoOfBags ?? null,
       harvestDate: raw.harvestDate ?? raw.HarvestDate ?? null,
       estimatedHarvestDate: raw.estimatedHarvestDate ?? raw.EstimatedHarvestDate ?? null,
       estimatedYield: raw.estimatedYield ?? raw.EstimatedYield ?? null,

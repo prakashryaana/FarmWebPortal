@@ -7,6 +7,7 @@ export interface Harvest {
   cropName?: string;
   sowingDate: string;
   yield?: number | null;
+  numberOfBags?: number | null;
   harvestDate?: string | null;
   estimatedHarvestDate?: string | null;
   estimatedYield?: number | null;
@@ -20,6 +21,7 @@ export interface CreateHarvestDto {
   cropId: string;
   sowingDate: string;
   yield: number | null;
+  numberOfBags: number | null;
   harvestDate: string | null;
   estimatedHarvestDate: string | null;
   estimatedYield: number | null;
@@ -31,6 +33,7 @@ export interface UpdateHarvestDto {
   cropId?: string;
   sowingDate?: string;
   yield?: number | null;
+  numberOfBags?: number | null;
   harvestDate?: string | null;
   estimatedHarvestDate?: string | null;
   estimatedYield?: number | null;

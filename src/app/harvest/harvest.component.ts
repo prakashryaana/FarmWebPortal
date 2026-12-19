@@ -44,6 +44,7 @@ export interface HarvestCropGroup {
   estimatedHarvestDate: string | null;
   estimatedYield: number | null;
   totalActualYield: number;
+  totalBags: number | null;
   latestHarvestDate: string | null;
   entries: Harvest[];
 }
@@ -121,7 +122,8 @@ export class HarvestComponent implements OnInit {
     estimatedHarvestDate: new FormControl({ value: '', disabled: true }),
     estimatedYield: new FormControl<number | null>({ value: null, disabled: true }, [Validators.min(0)]),
     harvestDate: new FormControl(this.getTodayDateString(), [Validators.required]),
-    yield: new FormControl<number | null>(null, [Validators.required, Validators.min(0)])
+    yield: new FormControl<number | null>(null, [Validators.required, Validators.min(0)]),
+    numberOfBags: new FormControl<number | null>(null, [Validators.min(0)])
   });
 
   constructor() {
@@ -602,6 +604,7 @@ export class HarvestComponent implements OnInit {
       cropId: (val.cropId || '').trim(),
       sowingDate: sowingIso,
       yield: val.yield !== null && val.yield !== undefined ? Number(val.yield) : null,
+      numberOfBags: val.numberOfBags !== null && val.numberOfBags !== undefined ? Number(val.numberOfBags) : null,
       harvestDate: this.toIsoDateOrNull(val.harvestDate),
       estimatedHarvestDate: this.toIsoDateOrNull(val.estimatedHarvestDate),
       estimatedYield: val.estimatedYield !== null && val.estimatedYield !== undefined ? Number(val.estimatedYield) : null
@@ -670,7 +673,8 @@ export class HarvestComponent implements OnInit {
       estimatedHarvestDate: this.toDateInputString(record.estimatedHarvestDate),
       estimatedYield: record.estimatedYield ?? null,
       harvestDate: this.toDateInputString(record.harvestDate),
-      yield: record.yield ?? null
+      yield: record.yield ?? null,
+      numberOfBags: record.numberOfBags ?? null
     });
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -715,7 +719,8 @@ export class HarvestComponent implements OnInit {
       estimatedHarvestDate: { value: '', disabled: true },
       estimatedYield: { value: null, disabled: true },
       harvestDate: this.getTodayDateString(),
-      yield: null
+      yield: null,
+      numberOfBags: null
     });
     if (currentFarmId) {
       this.applyFarmSelection(currentFarmId);
@@ -856,6 +861,11 @@ export class HarvestComponent implements OnInit {
       const totalActualRaw = entries.reduce((sum, e) => sum + (this.parseNumericValue(e.yield) || 0), 0);
       const totalActualYield = Math.round(totalActualRaw * 100) / 100;
 
+      const hasBags = entries.some(e => this.parseNumericValue(e.numberOfBags) !== null);
+      const totalBags = hasBags
+        ? entries.reduce((sum, e) => sum + (this.parseNumericValue(e.numberOfBags) || 0), 0)
+        : null;
+
       let latestHarvestDate: string | null = null;
       let latestTime = 0;
       for (const e of entries) {
@@ -878,6 +888,7 @@ export class HarvestComponent implements OnInit {
         estimatedHarvestDate,
         estimatedYield,
         totalActualYield,
+        totalBags,
         latestHarvestDate,
         entries
       });

@@ -1130,6 +1130,25 @@
   color: #15803d;
 }
 
+.mobile-sub-metrics {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.mobile-sub-bags {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.bags-val {
+  font-weight: 600;
+  color: #334155;
+  white-space: nowrap;
+}
+
 /* Responsive */
 @media (max-width: 960px) {
   .form-grid.three-col {
