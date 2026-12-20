@@ -15,6 +15,7 @@
     "weather": "Weather",
     "actions": "Actions",
     "harvest": "Harvest",
+    "transport": "Transport",
     "users": "Users",
     "manageUsers": "Manage Users",
     "manageCropMaster": "Manage Master Data",

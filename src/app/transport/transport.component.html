@@ -1,0 +1,680 @@
+<div class="transport-page">
+  <!-- Hero Header -->
+  <header class="transport-hero">
+    <div class="hero-left">
+      <div class="hero-icon-badge">
+        <mat-icon>local_shipping</mat-icon>
+      </div>
+      <div>
+        <h1 class="hero-title">Transport Management</h1>
+        <p class="hero-subtitle">Dispatch harvested bags to factories, attach seal photos, and verify factory receipt.</p>
+      </div>
+    </div>
+
+    <div class="hero-metrics">
+      <div class="kpi-chip">
+        <span class="kpi-label">Dispatches</span>
+        <span class="kpi-value">{{ totalTransportsCount }}</span>
+      </div>
+      <div class="kpi-chip kpi-amber">
+        <span class="kpi-label">In Transit</span>
+        <span class="kpi-value">{{ inTransitCount }}</span>
+      </div>
+      <div class="kpi-chip kpi-green">
+        <span class="kpi-label">Received</span>
+        <span class="kpi-value">{{ receivedCount }}</span>
+      </div>
+      <div class="kpi-chip kpi-blue">
+        <span class="kpi-label">Total Bags</span>
+        <span class="kpi-value">{{ totalBagsCount }}</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Add / Edit Transport Dispatch Card -->
+  <section class="transport-card form-card">
+    <div class="card-header">
+      <div class="card-header-left">
+        <mat-icon class="section-icon">{{ editingTransportId ? 'edit_note' : 'local_shipping' }}</mat-icon>
+        <div>
+          <h2 class="card-title">{{ editingTransportId ? 'Edit Transport Dispatch' : 'Add Transport Details' }}</h2>
+          <p class="card-subtitle">Select the harvest and destination factory, enter vehicle & bag details, and upload photos.</p>
+        </div>
+      </div>
+
+      <div class="card-header-actions">
+        @if (isAdmin) {
+        <button mat-stroked-button type="button" class="add-factory-btn" (click)="openAddFactoryModal()">
+          <mat-icon>factory</mat-icon>
+          <span>Add Factory</span>
+        </button>
+        }
+        @if (editingTransportId) {
+        <button mat-stroked-button type="button" class="cancel-edit-btn" (click)="resetForm()">
+          <mat-icon>close</mat-icon>
+          <span>Cancel Edit</span>
+        </button>
+        }
+      </div>
+    </div>
+
+    <form [formGroup]="transportForm" (ngSubmit)="onSubmit()" class="transport-form">
+      <!-- Row 1: Harvest & Factory -->
+      <div class="form-section-label">Harvest & Destination Factory</div>
+      <div class="form-grid two-col">
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Harvest</mat-label>
+          <mat-select formControlName="harvestId" (selectionChange)="onHarvestChange($event.value)" required>
+            @if (isLoadingOptions) {
+            <mat-option disabled>Loading harvests...</mat-option>
+            } @else if (harvests.length === 0) {
+            <mat-option disabled>No harvests found — add a harvest first</mat-option>
+            } @else {
+            @for (h of harvests; track h.harvestId || h.id) {
+            <mat-option [value]="h.harvestId">
+              {{ getHarvestOptionLabel(h) }}
+            </mat-option>
+            }
+            }
+          </mat-select>
+          @if (transportForm.get('harvestId')?.hasError('required')) {
+          <mat-error>Please select a harvest</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Factory</mat-label>
+          <mat-select formControlName="factoryId" required>
+            @if (factories.length === 0) {
+            <mat-option disabled>No factories available</mat-option>
+            } @else {
+            @for (factory of factories; track factory.factoryId || factory.id) {
+            <mat-option [value]="factory.factoryId">
+              {{ factory.name }} — {{ factory.location }}
+            </mat-option>
+            }
+            }
+          </mat-select>
+          @if (transportForm.get('factoryId')?.hasError('required')) {
+          <mat-error>Please select a destination factory</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <!-- Row 2: Vehicle, Bags, Dispatched At -->
+      <div class="form-section-label">Dispatch Details</div>
+      <div class="form-grid three-col">
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Vehicle Number</mat-label>
+          <input matInput formControlName="vehicleNumber" placeholder="e.g. KA-01-AB-1234" required />
+          @if (transportForm.get('vehicleNumber')?.hasError('required')) {
+          <mat-error>Vehicle number is required</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>No. Of Bags</mat-label>
+          <input matInput type="number" step="1" min="0" formControlName="numberOfBags" placeholder="Enter bags loaded" required />
+          @if (transportForm.get('numberOfBags')?.hasError('required')) {
+          <mat-error>Number of bags is required</mat-error>
+          }
+          @if (transportForm.get('numberOfBags')?.hasError('min')) {
+          <mat-error>Number of bags must be 0 or greater</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Dispatched At</mat-label>
+          <input matInput type="datetime-local" formControlName="dispatchedAt" required />
+          @if (transportForm.get('dispatchedAt')?.hasError('required')) {
+          <mat-error>Dispatch date & time is required</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <!-- Row 3: Required Photos -->
+      <div class="form-section-label">Dispatch Photos</div>
+      <div class="photo-uploads-grid">
+        <!-- Loaded Vehicle Photos (Multiple, >= 1 required) -->
+        <div class="photo-upload-box">
+          <div class="photo-box-header">
+            <div>
+              <span class="photo-box-title">Loaded Photos <span class="required-star">*</span></span>
+              <span class="photo-box-hint">Upload at least one photo of the loaded bags</span>
+            </div>
+            <label class="upload-trigger-btn" [class.disabled]="isUploadingLoaded">
+              <input type="file" accept="image/*" multiple (change)="onLoadedPhotosSelected($event)" [disabled]="isUploadingLoaded" hidden />
+              @if (isUploadingLoaded) {
+              <mat-progress-spinner diameter="16" mode="indeterminate"></mat-progress-spinner>
+              <span>Uploading...</span>
+              } @else {
+              <mat-icon>add_a_photo</mat-icon>
+              <span>Add Photos</span>
+              }
+            </label>
+          </div>
+
+          @if (loadedPhotoUrls.length > 0) {
+          <div class="thumb-strip">
+            @for (url of loadedPhotoUrls; track url + $index; let i = $index) {
+            <div class="thumb-item">
+              <img [src]="resolvePhotoUrl(url)" alt="Loaded photo" class="thumb-img" (click)="openImagePreview(url, 'Loaded Photo #' + (i + 1))" />
+              <button type="button" class="thumb-remove-btn" (click)="removeLoadedPhoto(i)" aria-label="Remove photo">
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+            }
+          </div>
+          } @else {
+          <div class="photo-empty-hint">
+            <mat-icon>photo_library</mat-icon>
+            <span>No loaded photos uploaded yet</span>
+          </div>
+          }
+        </div>
+
+        <!-- Dispatch Seal Photo (Single, required) -->
+        <div class="photo-upload-box">
+          <div class="photo-box-header">
+            <div>
+              <span class="photo-box-title">Dispatch Seal Photo <span class="required-star">*</span></span>
+              <span class="photo-box-hint">Upload photo of the intact dispatch seal</span>
+            </div>
+            <label class="upload-trigger-btn" [class.disabled]="isUploadingDispatchSeal">
+              <input type="file" accept="image/*" (change)="onDispatchSealPhotoSelected($event)" [disabled]="isUploadingDispatchSeal" hidden />
+              @if (isUploadingDispatchSeal) {
+              <mat-progress-spinner diameter="16" mode="indeterminate"></mat-progress-spinner>
+              <span>Uploading...</span>
+              } @else {
+              <mat-icon>verified_user</mat-icon>
+              <span>{{ dispatchSealPhotoUrl ? 'Replace' : 'Upload Seal' }}</span>
+              }
+            </label>
+          </div>
+
+          @if (dispatchSealPhotoUrl) {
+          <div class="thumb-strip">
+            <div class="thumb-item">
+              <img [src]="resolvePhotoUrl(dispatchSealPhotoUrl)" alt="Dispatch seal photo" class="thumb-img"
+                (click)="openImagePreview(dispatchSealPhotoUrl, 'Dispatch Seal Photo')" />
+              <button type="button" class="thumb-remove-btn" (click)="removeDispatchSealPhoto()" aria-label="Remove seal photo">
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+          </div>
+          } @else {
+          <div class="photo-empty-hint">
+            <mat-icon>lock</mat-icon>
+            <span>No dispatch seal photo uploaded yet</span>
+          </div>
+          }
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="form-actions">
+        <button mat-raised-button color="primary" type="submit" class="btn-save" [disabled]="!isDispatchFormReady">
+          @if (isSaving) {
+          <mat-progress-spinner diameter="18" mode="indeterminate" class="btn-spinner"></mat-progress-spinner>
+          } @else {
+          <mat-icon>{{ editingTransportId ? 'save' : 'check_circle' }}</mat-icon>
+          }
+          <span>{{ isSaving ? 'Saving...' : (editingTransportId ? 'Update Transport' : 'Save Transport Details') }}</span>
+        </button>
+
+        <button mat-stroked-button type="button" class="btn-reset" (click)="resetForm()" [disabled]="isSaving">
+          <mat-icon>refresh</mat-icon>
+          <span>Reset</span>
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Transport History Card -->
+  <section class="transport-card list-card">
+    <div class="card-header list-header">
+      <div class="card-header-left">
+        <mat-icon class="section-icon">history</mat-icon>
+        <div>
+          <h2 class="card-title">Transport History</h2>
+          <p class="card-subtitle">
+            @if (isAdmin) {
+            All dispatched and received shipments across all farms and factories.
+            } @else {
+            Dispatched and received shipments for your farms.
+            }
+          </p>
+        </div>
+      </div>
+
+      <div class="list-filters">
+        <div class="search-box">
+          <mat-icon class="search-icon">search</mat-icon>
+          <input type="text" [(ngModel)]="searchQuery" placeholder="Search vehicle, batch, farm, factory..." class="search-input" />
+        </div>
+
+        <select [(ngModel)]="statusFilter" class="filter-select" aria-label="Filter by status">
+          <option value="ALL">All Statuses</option>
+          <option value="IN_TRANSIT">In Transit</option>
+          <option value="RECEIVED">Received</option>
+        </select>
+
+        @if (factories.length > 0) {
+        <select [(ngModel)]="factoryFilter" class="filter-select" aria-label="Filter by factory">
+          <option value="ALL">All Factories</option>
+          @for (factory of factories; track factory.factoryId) {
+          <option [value]="factory.factoryId">{{ factory.name }}</option>
+          }
+        </select>
+        }
+
+        <button type="button" class="refresh-icon-btn" (click)="loadTransports()" [disabled]="isLoadingList" matTooltip="Refresh records">
+          <mat-icon [class.spinning]="isLoadingList">refresh</mat-icon>
+        </button>
+      </div>
+    </div>
+
+    @if (isLoadingList) {
+    <div class="state-box">
+      <mat-progress-spinner diameter="36" mode="indeterminate"></mat-progress-spinner>
+      <p>Loading transport records...</p>
+    </div>
+    } @else if (filteredTransports.length === 0) {
+    <div class="state-box empty-state">
+      <mat-icon class="empty-icon">local_shipping</mat-icon>
+      <h3>No Transport Records Yet</h3>
+      <p>Use the form above to record a new transport dispatch.</p>
+    </div>
+    } @else {
+    <!-- Desktop Table View -->
+    <div class="table-responsive desktop-transport-table">
+      <table class="transport-table">
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Vehicle & Factory</th>
+            <th>Harvest (Farm / Crop)</th>
+            <th>Bags</th>
+            <th>Dispatched At</th>
+            <th>Factory Receipt</th>
+            <th>Photos</th>
+            <th class="actions-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (record of filteredTransports; track record.transportId || record.id || $index) {
+          <tr>
+            <td>
+              @if (getTransportStatus(record); as st) {
+              <span class="status-pill" [ngClass]="st.cssClass">
+                <mat-icon class="status-icon">{{ st.icon }}</mat-icon>
+                <span>{{ st.label }}</span>
+              </span>
+              }
+            </td>
+            <td>
+              <div class="cell-stack">
+                <span class="vehicle-badge">{{ record.vehicleNumber }}</span>
+                <span class="factory-sub">{{ getFactoryLabel(record.factoryId).name }}
+                  @if (getFactoryLabel(record.factoryId).location) {
+                  <span>({{ getFactoryLabel(record.factoryId).location }})</span>
+                  }
+                </span>
+              </div>
+            </td>
+            <td>
+              @if (getHarvestSummaryForRecord(record.harvestId); as hs) {
+              <div class="cell-stack">
+                <span class="farm-primary">{{ hs.farmName }}</span>
+                <span class="crop-secondary">{{ hs.cropName }}</span>
+              </div>
+              }
+            </td>
+            <td class="bags-cell">{{ record.numberOfBags }}</td>
+            <td class="date-cell">{{ record.dispatchedAt ? (record.dispatchedAt | date: 'dd MMM yyyy, h:mm a') : '—' }}</td>
+            <td>
+              @if (record.received) {
+              <div class="cell-stack">
+                @if (record.batchNumber) {
+                <span class="batch-pill">{{ record.batchNumber }}</span>
+                }
+                @if (record.receivedAt) {
+                <span class="receipt-sub">{{ record.receivedAt | date: 'dd MMM yyyy, h:mm a' }}</span>
+                }
+                @if (record.verifiedBy) {
+                <span class="receipt-sub">By: {{ record.verifiedBy }}</span>
+                }
+              </div>
+              } @else if (record.sealVerified === false) {
+              <div class="cell-stack">
+                <span class="seal-failed-text">Seal mismatch</span>
+                @if (record.verifiedBy) {
+                <span class="receipt-sub">By: {{ record.verifiedBy }}</span>
+                }
+              </div>
+              } @else {
+              <span class="muted-dash">Pending</span>
+              }
+            </td>
+            <td>
+              <div class="photo-chips-cell">
+                @if (record.loadedPhotoUrls.length > 0) {
+                <button type="button" class="photo-chip-btn"
+                  (click)="openImagePreview(record.loadedPhotoUrls[0], 'Loaded Photo (' + record.vehicleNumber + ')')"
+                  [matTooltip]="'View loaded photo (' + record.loadedPhotoUrls.length + ')'">
+                  <mat-icon>photo_library</mat-icon>
+                  <span>Loaded ({{ record.loadedPhotoUrls.length }})</span>
+                </button>
+                }
+                @if (record.dispatchSealPhotoUrl) {
+                <button type="button" class="photo-chip-btn seal-chip"
+                  (click)="openImagePreview(record.dispatchSealPhotoUrl, 'Dispatch Seal (' + record.vehicleNumber + ')')"
+                  matTooltip="View dispatch seal photo">
+                  <mat-icon>lock</mat-icon>
+                  <span>Seal</span>
+                </button>
+                }
+                @if (record.sealPhotoAtFactory) {
+                <button type="button" class="photo-chip-btn factory-seal-chip"
+                  (click)="openImagePreview(record.sealPhotoAtFactory, 'Factory Seal (' + record.vehicleNumber + ')')"
+                  matTooltip="View factory seal photo">
+                  <mat-icon>verified</mat-icon>
+                  <span>Factory</span>
+                </button>
+                }
+              </div>
+            </td>
+            <td class="actions-col">
+              <div class="row-actions">
+                @if (!record.received) {
+                <button type="button" class="icon-action-btn receive-btn" (click)="openReceiveModal(record)" matTooltip="Receive & verify at factory">
+                  <mat-icon>fact_check</mat-icon>
+                </button>
+                }
+                <button type="button" class="icon-action-btn edit-btn" (click)="editTransport(record)" matTooltip="Edit transport">
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <button type="button" class="icon-action-btn delete-btn" (click)="deleteTransport(record)" matTooltip="Delete transport">
+                  <mat-icon>delete_outline</mat-icon>
+                </button>
+              </div>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Mobile Card View -->
+    <div class="mobile-transport-cards">
+      @for (record of filteredTransports; track record.transportId || record.id || $index) {
+      <div class="mobile-transport-card">
+        <div class="mobile-card-top">
+          <div class="mobile-card-title-group">
+            <span class="vehicle-badge">{{ record.vehicleNumber }}</span>
+            @if (getTransportStatus(record); as st) {
+            <span class="status-pill" [ngClass]="st.cssClass">
+              <mat-icon class="status-icon">{{ st.icon }}</mat-icon>
+              <span>{{ st.label }}</span>
+            </span>
+            }
+          </div>
+          <div class="row-actions">
+            @if (!record.received) {
+            <button type="button" class="icon-action-btn receive-btn" (click)="openReceiveModal(record)" aria-label="Receive at factory">
+              <mat-icon>fact_check</mat-icon>
+            </button>
+            }
+            <button type="button" class="icon-action-btn edit-btn" (click)="editTransport(record)" aria-label="Edit transport">
+              <mat-icon>edit</mat-icon>
+            </button>
+            <button type="button" class="icon-action-btn delete-btn" (click)="deleteTransport(record)" aria-label="Delete transport">
+              <mat-icon>delete_outline</mat-icon>
+            </button>
+          </div>
+        </div>
+
+        <div class="mobile-detail-grid">
+          <div class="mobile-detail-item">
+            <span class="mobile-detail-label">Farm / Crop</span>
+            <span class="mobile-detail-value strong">{{ getHarvestSummaryForRecord(record.harvestId).farmName }}</span>
+            <span class="crop-secondary">{{ getHarvestSummaryForRecord(record.harvestId).cropName }}</span>
+          </div>
+          <div class="mobile-detail-item">
+            <span class="mobile-detail-label">Factory</span>
+            <span class="mobile-detail-value strong">{{ getFactoryLabel(record.factoryId).name }}</span>
+            @if (getFactoryLabel(record.factoryId).location) {
+            <span class="receipt-sub">{{ getFactoryLabel(record.factoryId).location }}</span>
+            }
+          </div>
+          <div class="mobile-detail-item">
+            <span class="mobile-detail-label">Dispatched</span>
+            <span class="mobile-detail-value">{{ record.dispatchedAt ? (record.dispatchedAt | date: 'dd MMM yyyy, h:mm a') : '—' }}</span>
+          </div>
+          <div class="mobile-detail-item">
+            <span class="mobile-detail-label">Bags / Batch</span>
+            <span class="mobile-detail-value strong">{{ record.numberOfBags }} Bags</span>
+            @if (record.batchNumber) {
+            <span class="batch-pill">{{ record.batchNumber }}</span>
+            }
+          </div>
+        </div>
+
+        <div class="mobile-card-photos">
+          @if (record.loadedPhotoUrls.length > 0) {
+          <button type="button" class="photo-chip-btn"
+            (click)="openImagePreview(record.loadedPhotoUrls[0], 'Loaded Photo (' + record.vehicleNumber + ')')">
+            <mat-icon>photo_library</mat-icon>
+            <span>Loaded ({{ record.loadedPhotoUrls.length }})</span>
+          </button>
+          }
+          @if (record.dispatchSealPhotoUrl) {
+          <button type="button" class="photo-chip-btn seal-chip"
+            (click)="openImagePreview(record.dispatchSealPhotoUrl, 'Dispatch Seal (' + record.vehicleNumber + ')')">
+            <mat-icon>lock</mat-icon>
+            <span>Dispatch Seal</span>
+          </button>
+          }
+          @if (record.sealPhotoAtFactory) {
+          <button type="button" class="photo-chip-btn factory-seal-chip"
+            (click)="openImagePreview(record.sealPhotoAtFactory, 'Factory Seal (' + record.vehicleNumber + ')')">
+            <mat-icon>verified</mat-icon>
+            <span>Factory Seal</span>
+          </button>
+          }
+        </div>
+      </div>
+      }
+    </div>
+    }
+  </section>
+</div>
+
+<!-- Receive & Verify at Factory Modal -->
+@if (receivingTransport) {
+<div class="modal-backdrop" (click)="closeReceiveModal()">
+  <div class="modal-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title-group">
+        <mat-icon class="modal-icon">fact_check</mat-icon>
+        <div>
+          <h3>Receive & Verify at Factory</h3>
+          <p>{{ receivingTransport.vehicleNumber }} • {{ receivingTransport.numberOfBags }} Bags • {{ getFactoryLabel(receivingTransport.factoryId).name }}</p>
+        </div>
+      </div>
+      <button type="button" class="modal-close-btn" (click)="closeReceiveModal()" aria-label="Close">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+
+    <form [formGroup]="receiveForm" (ngSubmit)="submitReceive()" class="modal-body">
+      @if (receivingTransport.dispatchSealPhotoUrl) {
+      <div class="dispatch-seal-ref">
+        <span class="ref-label">Dispatch Seal Reference:</span>
+        <button type="button" class="photo-chip-btn seal-chip"
+          (click)="openImagePreview(receivingTransport.dispatchSealPhotoUrl, 'Dispatch Seal Reference')">
+          <mat-icon>lock</mat-icon>
+          <span>View Dispatch Seal</span>
+        </button>
+      </div>
+      }
+
+      <!-- Factory Seal Photo Upload -->
+      <div class="photo-upload-box">
+        <div class="photo-box-header">
+          <div>
+            <span class="photo-box-title">Seal Photo at Factory <span class="required-star">*</span></span>
+            <span class="photo-box-hint">Capture or upload seal photo upon arrival</span>
+          </div>
+          <label class="upload-trigger-btn" [class.disabled]="isUploadingFactorySeal">
+            <input type="file" accept="image/*" (change)="onFactorySealPhotoSelected($event)" [disabled]="isUploadingFactorySeal" hidden />
+            @if (isUploadingFactorySeal) {
+            <mat-progress-spinner diameter="16" mode="indeterminate"></mat-progress-spinner>
+            <span>Uploading...</span>
+            } @else {
+            <mat-icon>add_a_photo</mat-icon>
+            <span>{{ factorySealPhotoUrl ? 'Replace' : 'Upload Photo' }}</span>
+            }
+          </label>
+        </div>
+
+        @if (factorySealPhotoUrl) {
+        <div class="thumb-strip">
+          <div class="thumb-item">
+            <img [src]="resolvePhotoUrl(factorySealPhotoUrl)" alt="Factory seal photo" class="thumb-img"
+              (click)="openImagePreview(factorySealPhotoUrl, 'Factory Seal Photo')" />
+            <button type="button" class="thumb-remove-btn" (click)="factorySealPhotoUrl = ''" aria-label="Remove">
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+        </div>
+        }
+      </div>
+
+      <!-- Seal Verified Toggle -->
+      <div class="seal-verify-choice">
+        <span class="choice-label">Seal Verification <span class="required-star">*</span></span>
+        <div class="choice-buttons">
+          <button type="button" class="choice-btn" [class.active-ok]="receiveForm.get('sealVerified')?.value === true"
+            (click)="receiveForm.patchValue({ sealVerified: true })">
+            <mat-icon>verified</mat-icon>
+            <span>Seal Verified (Intact)</span>
+          </button>
+          <button type="button" class="choice-btn" [class.active-bad]="receiveForm.get('sealVerified')?.value === false"
+            (click)="receiveForm.patchValue({ sealVerified: false })">
+            <mat-icon>gpp_bad</mat-icon>
+            <span>Seal Not Verified</span>
+          </button>
+        </div>
+      </div>
+
+      @if (receiveForm.get('sealVerified')?.value === true) {
+      <div class="form-grid two-col">
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Batch Number</mat-label>
+          <input matInput formControlName="batchNumber" placeholder="e.g. BATCH-20261219-1234" required />
+          <button mat-icon-button matSuffix type="button" (click)="receiveForm.patchValue({ batchNumber: generateBatchNumber() })"
+            matTooltip="Generate Batch Number">
+            <mat-icon>autorenew</mat-icon>
+          </button>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Received At</mat-label>
+          <input matInput type="datetime-local" formControlName="receivedAt" />
+        </mat-form-field>
+      </div>
+      }
+
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Verified By</mat-label>
+        <input matInput formControlName="verifiedBy" placeholder="Verifier name (optional)" />
+      </mat-form-field>
+
+      <div class="modal-actions">
+        <button mat-stroked-button type="button" (click)="closeReceiveModal()" [disabled]="isReceiving">Cancel</button>
+        <button mat-raised-button color="primary" type="submit" class="btn-save"
+          [disabled]="!factorySealPhotoUrl || isReceiving || isUploadingFactorySeal">
+          @if (isReceiving) {
+          <mat-progress-spinner diameter="18" mode="indeterminate" class="btn-spinner"></mat-progress-spinner>
+          } @else {
+          <mat-icon>check_circle</mat-icon>
+          }
+          <span>{{ isReceiving ? 'Submitting...' : 'Confirm Receipt' }}</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+}
+
+<!-- Quick Add Factory Modal (Admin) -->
+@if (showAddFactoryModal) {
+<div class="modal-backdrop" (click)="closeAddFactoryModal()">
+  <div class="modal-dialog modal-sm" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title-group">
+        <mat-icon class="modal-icon">factory</mat-icon>
+        <div>
+          <h3>Add Factory</h3>
+          <p>Register a destination factory for transport dispatches.</p>
+        </div>
+      </div>
+      <button type="button" class="modal-close-btn" (click)="closeAddFactoryModal()" aria-label="Close">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+
+    <form [formGroup]="factoryForm" (ngSubmit)="submitFactory()" class="modal-body">
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Factory Name</mat-label>
+        <input matInput formControlName="name" placeholder="e.g. EazyGrow Processing Unit 1" required />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Location</mat-label>
+        <input matInput formControlName="location" placeholder="e.g. Kalaburagi, Karnataka" required />
+      </mat-form-field>
+
+      <div class="form-grid two-col">
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Latitude</mat-label>
+          <input matInput type="number" step="any" formControlName="latitude" required />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Longitude</mat-label>
+          <input matInput type="number" step="any" formControlName="longitude" required />
+        </mat-form-field>
+      </div>
+
+      <div class="modal-actions">
+        <button mat-stroked-button type="button" (click)="closeAddFactoryModal()" [disabled]="isSavingFactory">Cancel</button>
+        <button mat-raised-button color="primary" type="submit" class="btn-save" [disabled]="factoryForm.invalid || isSavingFactory">
+          @if (isSavingFactory) {
+          <mat-progress-spinner diameter="18" mode="indeterminate" class="btn-spinner"></mat-progress-spinner>
+          } @else {
+          <mat-icon>check_circle</mat-icon>
+          }
+          <span>{{ isSavingFactory ? 'Saving...' : 'Save Factory' }}</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+}
+
+<!-- Image Preview Lightbox -->
+@if (previewImageUrl) {
+<div class="modal-backdrop lightbox-backdrop" (click)="closeImagePreview()">
+  <div class="lightbox-content" (click)="$event.stopPropagation()">
+    <div class="lightbox-header">
+      <span>{{ previewImageCaption }}</span>
+      <button type="button" class="modal-close-btn" (click)="closeImagePreview()" aria-label="Close image">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+    <img [src]="previewImageUrl" [alt]="previewImageCaption" class="lightbox-img" />
+  </div>
+</div>
+}

@@ -28,6 +28,7 @@ import { roleGuard } from './role-guard';
 import { UnauthorizedComponent } from './unauthorized/unauthorized.component';
 import { FarmDetailsComponent } from './farm-details/farm-details.component';
 import { HarvestComponent } from './harvest/harvest.component';
+import { TransportComponent } from './transport/transport.component';
 
 
 export const routes: Routes = [
@@ -55,6 +56,7 @@ export const routes: Routes = [
     , { path: 'add-actions', component: AddActionsComponent, canActivate: [authGuard] }
     , { path: 'view-actions', component: ViewActionsComponent, canActivate: [authGuard] }
     , { path: 'harvest', component: HarvestComponent, canActivate: [authGuard, roleGuard], data: { roles: ['EASYGROWADMIN', 'FARMOWNER'] } }
+    , { path: 'transport', component: TransportComponent, canActivate: [authGuard, roleGuard], data: { roles: ['EASYGROWADMIN', 'FARMOWNER'] } }
     , { path: 'crop-master', component: UpdateCropMasterComponent, canActivate: [authGuard, roleGuard], data: { roles: ['EASYGROWADMIN'], hideCropFarmSelector: true } }
     , { path: 'fertilizer-inventory', component: UpdateFertilizerInventoryComponent, canActivate: [authGuard, roleGuard], data: { roles: ['EASYGROWADMIN', 'FARMOWNER'] } }
     , { path: 'disease-control-inventory', component: UpdateDiseaseControlInventoryComponent, canActivate: [authGuard, roleGuard], data: { roles: ['EASYGROWADMIN', 'FARMOWNER'] } }
