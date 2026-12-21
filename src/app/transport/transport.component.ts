@@ -117,8 +117,8 @@ export class TransportComponent implements OnInit {
 
   receiveForm = new FormGroup({
     sealVerified: new FormControl<boolean>(true, [Validators.required]),
-    receivedAt: new FormControl(this.getNowDateTimeLocalString()),
-    verifiedBy: new FormControl('')
+    receivedAt: new FormControl({ value: this.getNowDateTimeLocalString(), disabled: true }),
+    verifiedBy: new FormControl({ value: '', disabled: true })
   });
 
   factoryForm = new FormGroup({
@@ -778,8 +778,8 @@ export class TransportComponent implements OnInit {
     this.factorySealPhotoUrl = record.sealPhotoAtFactory || '';
     this.receiveForm.reset({
       sealVerified: true,
-      receivedAt: this.getNowDateTimeLocalString(),
-      verifiedBy: this.currentUserName || ''
+      receivedAt: { value: this.getNowDateTimeLocalString(), disabled: true },
+      verifiedBy: { value: this.currentUserName || '', disabled: true }
     });
   }
 

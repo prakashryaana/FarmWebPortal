@@ -464,6 +464,22 @@
             <span class="mobile-detail-value">{{ record.dispatchedAt ? (record.dispatchedAt | date: 'dd MMM yyyy, h:mm a') : '—' }}</span>
           </div>
           <div class="mobile-detail-item">
+            <span class="mobile-detail-label">Received</span>
+            @if (record.received) {
+            <span class="mobile-detail-value strong">{{ record.receivedAt ? (record.receivedAt | date: 'dd MMM yyyy, h:mm a') : '—' }}</span>
+            @if (record.verifiedBy) {
+            <span class="receipt-sub">By: {{ record.verifiedBy }}</span>
+            }
+            } @else if (record.sealVerified === false) {
+            <span class="seal-failed-text">Seal mismatch</span>
+            @if (record.verifiedBy) {
+            <span class="receipt-sub">By: {{ record.verifiedBy }}</span>
+            }
+            } @else {
+            <span class="muted-dash">Pending</span>
+            }
+          </div>
+          <div class="mobile-detail-item">
             <span class="mobile-detail-label">Bags / Batch</span>
             <span class="mobile-detail-value strong">{{ record.numberOfBags }} Bags</span>
             @if (record.batchNumber) {
