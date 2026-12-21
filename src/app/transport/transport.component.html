@@ -151,8 +151,8 @@
         <div class="photo-upload-box">
           <div class="photo-box-header">
             <div>
-              <span class="photo-box-title">Loaded Photos <span class="required-star">*</span></span>
-              <span class="photo-box-hint">Upload at least one photo of the loaded bags</span>
+              <span class="photo-box-title">Proof Of Load <span class="required-star">*</span></span>
+              <span class="photo-box-hint">Upload at least one proof of load photo</span>
             </div>
             <label class="upload-trigger-btn" [class.disabled]="isUploadingLoaded">
               <input type="file" accept="image/*" multiple (change)="onLoadedPhotosSelected($event)" [disabled]="isUploadingLoaded" hidden />
@@ -170,7 +170,7 @@
           <div class="thumb-strip">
             @for (url of loadedPhotoUrls; track url + $index; let i = $index) {
             <div class="thumb-item">
-              <img [src]="resolvePhotoUrl(url)" alt="Loaded photo" class="thumb-img" (click)="openImagePreview(url, 'Loaded Photo #' + (i + 1))" />
+              <img [src]="resolvePhotoUrl(url)" alt="Proof of load photo" class="thumb-img" (click)="openImagePreview(url, 'Proof Of Load #' + (i + 1))" />
               <button type="button" class="thumb-remove-btn" (click)="removeLoadedPhoto(i)" aria-label="Remove photo">
                 <mat-icon>close</mat-icon>
               </button>
@@ -180,7 +180,7 @@
           } @else {
           <div class="photo-empty-hint">
             <mat-icon>photo_library</mat-icon>
-            <span>No loaded photos uploaded yet</span>
+            <span>No proof of load photos uploaded yet</span>
           </div>
           }
         </div>
@@ -372,10 +372,10 @@
               <div class="photo-chips-cell">
                 @if (record.loadedPhotoUrls.length > 0) {
                 <button type="button" class="photo-chip-btn"
-                  (click)="openImagePreview(record.loadedPhotoUrls[0], 'Loaded Photo (' + record.vehicleNumber + ')')"
-                  [matTooltip]="'View loaded photo (' + record.loadedPhotoUrls.length + ')'">
+                  (click)="openImagePreview(record.loadedPhotoUrls[0], 'Proof Of Load (' + record.vehicleNumber + ')')"
+                  [matTooltip]="'View proof of load photo (' + record.loadedPhotoUrls.length + ')'">
                   <mat-icon>photo_library</mat-icon>
-                  <span>Loaded ({{ record.loadedPhotoUrls.length }})</span>
+                  <span>Proof Of Load ({{ record.loadedPhotoUrls.length }})</span>
                 </button>
                 }
                 @if (record.dispatchSealPhotoUrl) {
@@ -491,9 +491,9 @@
         <div class="mobile-card-photos">
           @if (record.loadedPhotoUrls.length > 0) {
           <button type="button" class="photo-chip-btn"
-            (click)="openImagePreview(record.loadedPhotoUrls[0], 'Loaded Photo (' + record.vehicleNumber + ')')">
+            (click)="openImagePreview(record.loadedPhotoUrls[0], 'Proof Of Load (' + record.vehicleNumber + ')')">
             <mat-icon>photo_library</mat-icon>
-            <span>Loaded ({{ record.loadedPhotoUrls.length }})</span>
+            <span>Proof Of Load ({{ record.loadedPhotoUrls.length }})</span>
           </button>
           }
           @if (record.dispatchSealPhotoUrl) {

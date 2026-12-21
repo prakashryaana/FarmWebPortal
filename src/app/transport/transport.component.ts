@@ -528,7 +528,7 @@ export class TransportComponent implements OnInit {
             this.isUploadingLoaded = false;
             this.cdr.markForCheck();
           }
-          this.snackBar.open('Failed to upload one or more loaded photos.', 'Close', {
+          this.snackBar.open('Failed to upload one or more proof of load photos.', 'Close', {
             duration: 4000,
             panelClass: ['centered-error-snackbar']
           });
@@ -650,7 +650,7 @@ export class TransportComponent implements OnInit {
     }
 
     if (this.loadedPhotoUrls.length === 0) {
-      this.snackBar.open('Please upload at least one loaded vehicle photo.', 'Close', {
+      this.snackBar.open('Please upload at least one proof of load photo.', 'Close', {
         duration: 3500,
         panelClass: ['centered-warning-snackbar']
       });
