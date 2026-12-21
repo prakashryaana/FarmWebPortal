@@ -18,6 +18,7 @@ import { HarvestService } from '../harvest/harvest.service';
 import { UploadService } from '../file-upload/upload.service';
 import { FileServerService } from '../file-upload/file-server.service';
 import { UserProfileService } from '../user-profile/user-profile.service';
+import { UserService } from '../users/user.service';
 import {
   CreateFactoryDto,
   CreateTransportDto,
@@ -62,6 +63,7 @@ export class TransportComponent implements OnInit {
   private uploadService = inject(UploadService);
   private fileServerService = inject(FileServerService);
   private userProfileService = inject(UserProfileService);
+  private userService = inject(UserService);
   private snackBar = inject(MatSnackBar);
   private cdr = inject(ChangeDetectorRef);
 
@@ -95,6 +97,7 @@ export class TransportComponent implements OnInit {
   isUploadingFactorySeal = false;
   factorySealPhotoUrl = '';
   currentUserName = '';
+  usersMap = new Map<string, string>();
 
   // Quick Add Factory Modal (Admin)
   showAddFactoryModal = false;
@@ -129,16 +132,41 @@ export class TransportComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.loadUserProfile();
+    this.loadUsersAndProfile();
     this.loadFactories();
     this.loadFarmsHarvestsAndTransports();
   }
 
-  private loadUserProfile(): void {
+  private loadUsersAndProfile(): void {
+    this.userService.getUsers().subscribe({
+      next: (users) => {
+        if (Array.isArray(users)) {
+          for (const u of users) {
+            const name = (u.name || '').trim();
+            if (name) {
+              if (u.userId) this.usersMap.set(u.userId.trim(), name);
+              if ((u as any).id) this.usersMap.set(String((u as any).id).trim(), name);
+              if ((u as any)._id) this.usersMap.set(String((u as any)._id).trim(), name);
+              if (u.mobile) this.usersMap.set(u.mobile.trim(), name);
+              if (u.email) this.usersMap.set(u.email.trim(), name);
+            }
+          }
+          this.cdr.markForCheck();
+        }
+      },
+      error: () => {}
+    });
+
     this.userProfileService.getMyProfile().subscribe({
       next: (profile) => {
         if (profile?.name) {
-          this.currentUserName = profile.name.trim();
+          const trimmedName = profile.name.trim();
+          this.currentUserName = trimmedName;
+          const uid = (profile as any).userId || (profile as any).id || this.authService.currentUser?.userId;
+          if (uid) {
+            this.usersMap.set(String(uid).trim(), trimmedName);
+          }
+          this.cdr.markForCheck();
         }
       },
       error: () => {}
@@ -803,11 +831,11 @@ export class TransportComponent implements OnInit {
     const val = this.receiveForm.getRawValue();
     const sealVerified = Boolean(val.sealVerified);
 
+    // Backend sets verifiedBy from authenticated JWT Actor (UserId)
     const payload: ReceiveTransportDto = {
       sealPhotoAtFactory: this.factorySealPhotoUrl,
       sealVerified,
-      receivedAt: sealVerified ? this.toIsoDateTimeOrNull(val.receivedAt) : null,
-      verifiedBy: (val.verifiedBy || '').trim() || null
+      receivedAt: sealVerified ? this.toIsoDateTimeOrNull(val.receivedAt) : null
     };
 
     const transportId = this.receivingTransport.transportId || this.receivingTransport.id || '';
@@ -967,6 +995,12 @@ export class TransportComponent implements OnInit {
     const f = this.factories.find(x => x.factoryId === factoryId);
     if (!f) return { name: factoryId || '—', location: '' };
     return { name: f.name, location: f.location };
+  }
+
+  getVerifiedByName(verifiedBy: string | null | undefined): string {
+    if (!verifiedBy || !verifiedBy.trim()) return '';
+    const trimmed = verifiedBy.trim();
+    return this.usersMap.get(trimmed) || trimmed;
   }
 
   getTransportStatus(record: Transport): { label: string; cssClass: string; icon: string } {
