@@ -114,12 +114,24 @@
 
         <mat-form-field appearance="outline" class="full-width">
           <mat-label>No. Of Bags</mat-label>
-          <input matInput type="number" step="1" min="0" formControlName="numberOfBags" placeholder="Enter bags loaded" required />
+          <input matInput type="number" step="1" min="0" [attr.max]="maxAllowedBags" formControlName="numberOfBags" placeholder="Enter bags loaded" required />
+          @if (selectedHarvestBagsInfo; as bagsInfo) {
+          <mat-hint>
+            @if (bagsInfo.alreadyDispatched > 0) {
+            Available: {{ bagsInfo.maxAllowed }} of {{ bagsInfo.harvestedBags }} harvested bags ({{ bagsInfo.alreadyDispatched }} dispatched)
+            } @else {
+            Max allowed: {{ bagsInfo.maxAllowed }} harvested {{ bagsInfo.maxAllowed === 1 ? 'bag' : 'bags' }}
+            }
+          </mat-hint>
+          }
           @if (transportForm.get('numberOfBags')?.hasError('required')) {
           <mat-error>Number of bags is required</mat-error>
           }
           @if (transportForm.get('numberOfBags')?.hasError('min')) {
           <mat-error>Number of bags must be 0 or greater</mat-error>
+          }
+          @if (transportForm.get('numberOfBags')?.hasError('max')) {
+          <mat-error>Cannot exceed available harvested bags (max {{ maxAllowedBags }})</mat-error>
           }
         </mat-form-field>
 

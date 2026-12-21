@@ -338,6 +338,7 @@ export class TransportComponent implements OnInit {
         next: (records) => {
           this.transports = sortTransports(records);
           this.isLoadingList = false;
+          this.updateNumberOfBagsValidators();
           this.cdr.markForCheck();
         },
         error: () => {
@@ -373,6 +374,7 @@ export class TransportComponent implements OnInit {
         }
         this.transports = sortTransports(merged);
         this.isLoadingList = false;
+        this.updateNumberOfBagsValidators();
         this.cdr.markForCheck();
       },
       error: () => {
@@ -383,10 +385,53 @@ export class TransportComponent implements OnInit {
     });
   }
 
+  get selectedHarvestBagsInfo(): { harvestedBags: number; alreadyDispatched: number; maxAllowed: number } | null {
+    const harvestId = this.transportForm.get('harvestId')?.value;
+    if (!harvestId) return null;
+    const harvest = this.harvests.find(h => h.harvestId === harvestId);
+    if (!harvest || harvest.numberOfBags === null || harvest.numberOfBags === undefined) {
+      return null;
+    }
+
+    const harvestedBags = Number(harvest.numberOfBags);
+    if (isNaN(harvestedBags)) return null;
+
+    const alreadyDispatched = this.transports
+      .filter(t =>
+        t.harvestId === harvestId &&
+        (!this.editingTransportId || (t.transportId !== this.editingTransportId && t.id !== this.editingTransportId))
+      )
+      .reduce((sum, t) => sum + (Number(t.numberOfBags) || 0), 0);
+
+    return {
+      harvestedBags,
+      alreadyDispatched,
+      maxAllowed: Math.max(0, harvestedBags - alreadyDispatched)
+    };
+  }
+
+  get maxAllowedBags(): number | null {
+    return this.selectedHarvestBagsInfo ? this.selectedHarvestBagsInfo.maxAllowed : null;
+  }
+
+  private updateNumberOfBagsValidators(): void {
+    const bagsCtrl = this.transportForm.get('numberOfBags');
+    if (!bagsCtrl) return;
+
+    const maxBags = this.maxAllowedBags;
+    if (maxBags !== null) {
+      bagsCtrl.setValidators([Validators.required, Validators.min(0), Validators.max(maxBags)]);
+    } else {
+      bagsCtrl.setValidators([Validators.required, Validators.min(0)]);
+    }
+    bagsCtrl.updateValueAndValidity({ emitEvent: false });
+  }
+
   onHarvestChange(harvestId: string): void {
-    const selected = this.harvests.find(h => h.harvestId === harvestId);
-    if (selected && selected.numberOfBags != null && !this.editingTransportId) {
-      this.transportForm.patchValue({ numberOfBags: selected.numberOfBags });
+    this.updateNumberOfBagsValidators();
+    const info = this.selectedHarvestBagsInfo;
+    if (info && !this.editingTransportId) {
+      this.transportForm.patchValue({ numberOfBags: info.maxAllowed });
     }
   }
 
@@ -540,10 +585,29 @@ export class TransportComponent implements OnInit {
   }
 
   onSubmit(): void {
+    this.updateNumberOfBagsValidators();
+
     if (this.transportForm.invalid) {
       this.transportForm.markAllAsTouched();
-      this.snackBar.open('Please fill in all required transport fields.', 'Close', {
-        duration: 3500,
+      const maxBags = this.maxAllowedBags;
+      if (this.transportForm.get('numberOfBags')?.hasError('max') && maxBags !== null) {
+        this.snackBar.open(`No. of bags cannot exceed available harvested bags (max ${maxBags}).`, 'Close', {
+          duration: 4000,
+          panelClass: ['centered-warning-snackbar']
+        });
+      } else {
+        this.snackBar.open('Please fill in all required transport fields.', 'Close', {
+          duration: 3500,
+          panelClass: ['centered-warning-snackbar']
+        });
+      }
+      return;
+    }
+
+    const rawBags = Number(this.transportForm.get('numberOfBags')?.value ?? 0);
+    if (this.maxAllowedBags !== null && rawBags > this.maxAllowedBags) {
+      this.snackBar.open(`No. of bags cannot exceed available harvested bags (max ${this.maxAllowedBags}).`, 'Close', {
+        duration: 4000,
         panelClass: ['centered-warning-snackbar']
       });
       return;
@@ -653,6 +717,7 @@ export class TransportComponent implements OnInit {
       dispatchedAt: this.toDateTimeLocalString(record.dispatchedAt)
     });
 
+    this.updateNumberOfBagsValidators();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -695,6 +760,7 @@ export class TransportComponent implements OnInit {
       numberOfBags: null,
       dispatchedAt: this.getNowDateTimeLocalString()
     });
+    this.updateNumberOfBagsValidators();
   }
 
   // ==================== RECEIVE / VERIFY AT FACTORY ====================
