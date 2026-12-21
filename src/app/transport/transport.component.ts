@@ -375,10 +375,7 @@ export class TransportComponent implements OnInit {
     });
   }
 
-  get selectedHarvestBagsInfo(): { harvestedBags: number; alreadyDispatched: number; maxAllowed: number } | null {
-    const harvestId = this.transportForm.get('harvestId')?.value;
-    if (!harvestId) return null;
-    const harvest = this.harvests.find(h => h.harvestId === harvestId);
+  getHarvestBagsInfo(harvest: Harvest | undefined): { harvestedBags: number; alreadyDispatched: number; maxAllowed: number } | null {
     if (!harvest || harvest.numberOfBags === null || harvest.numberOfBags === undefined) {
       return null;
     }
@@ -388,7 +385,7 @@ export class TransportComponent implements OnInit {
 
     const alreadyDispatched = this.transports
       .filter(t =>
-        t.harvestId === harvestId &&
+        t.harvestId === harvest.harvestId &&
         (!this.editingTransportId || (t.transportId !== this.editingTransportId && t.id !== this.editingTransportId))
       )
       .reduce((sum, t) => sum + (Number(t.numberOfBags) || 0), 0);
@@ -398,6 +395,27 @@ export class TransportComponent implements OnInit {
       alreadyDispatched,
       maxAllowed: Math.max(0, harvestedBags - alreadyDispatched)
     };
+  }
+
+  get availableHarvests(): Harvest[] {
+    const selectedHarvestId = this.transportForm.get('harvestId')?.value;
+    return this.harvests.filter(h => {
+      if (this.editingTransportId && h.harvestId === selectedHarvestId) {
+        return true;
+      }
+      const info = this.getHarvestBagsInfo(h);
+      if (info === null) {
+        return false;
+      }
+      return info.maxAllowed > 0;
+    });
+  }
+
+  get selectedHarvestBagsInfo(): { harvestedBags: number; alreadyDispatched: number; maxAllowed: number } | null {
+    const harvestId = this.transportForm.get('harvestId')?.value;
+    if (!harvestId) return null;
+    const harvest = this.harvests.find(h => h.harvestId === harvestId);
+    return this.getHarvestBagsInfo(harvest);
   }
 
   get maxAllowedBags(): number | null {
@@ -922,7 +940,13 @@ export class TransportComponent implements OnInit {
     const farmName = this.getFarmName(h.farmId);
     const cropName = this.getCropName(h.farmId, h.cropId);
     const dateStr = h.harvestDate ? new Date(h.harvestDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
-    const bagsStr = h.numberOfBags != null ? ` • ${h.numberOfBags} Bags` : '';
+    const info = this.getHarvestBagsInfo(h);
+    let bagsStr = '';
+    if (info) {
+      bagsStr = info.alreadyDispatched > 0
+        ? ` • ${info.maxAllowed}/${info.harvestedBags} Bags left`
+        : ` • ${info.maxAllowed} ${info.maxAllowed === 1 ? 'Bag' : 'Bags'}`;
+    }
     const yieldStr = h.yield != null ? ` • ${h.yield} Kgs` : '';
     return `${farmName} — ${cropName}${dateStr ? ' (' + dateStr + ')' : ''}${yieldStr}${bagsStr}`;
   }

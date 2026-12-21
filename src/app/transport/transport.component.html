@@ -67,10 +67,10 @@
           <mat-select formControlName="harvestId" (selectionChange)="onHarvestChange($event.value)" required>
             @if (isLoadingOptions) {
             <mat-option disabled>Loading harvests...</mat-option>
-            } @else if (harvests.length === 0) {
-            <mat-option disabled>No harvests found — add a harvest first</mat-option>
+            } @else if (availableHarvests.length === 0) {
+            <mat-option disabled>No harvests with available bags</mat-option>
             } @else {
-            @for (h of harvests; track h.harvestId || h.id) {
+            @for (h of availableHarvests; track h.harvestId || h.id) {
             <mat-option [value]="h.harvestId">
               {{ getHarvestOptionLabel(h) }}
             </mat-option>
