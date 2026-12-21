@@ -581,21 +581,10 @@
       </div>
 
       @if (receiveForm.get('sealVerified')?.value === true) {
-      <div class="form-grid two-col">
-        <mat-form-field appearance="outline" class="full-width">
-          <mat-label>Batch Number</mat-label>
-          <input matInput formControlName="batchNumber" placeholder="e.g. BATCH-20261219-1234" required />
-          <button mat-icon-button matSuffix type="button" (click)="receiveForm.patchValue({ batchNumber: generateBatchNumber() })"
-            matTooltip="Generate Batch Number">
-            <mat-icon>autorenew</mat-icon>
-          </button>
-        </mat-form-field>
-
-        <mat-form-field appearance="outline" class="full-width">
-          <mat-label>Received At</mat-label>
-          <input matInput type="datetime-local" formControlName="receivedAt" />
-        </mat-form-field>
-      </div>
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Received At</mat-label>
+        <input matInput type="datetime-local" formControlName="receivedAt" />
+      </mat-form-field>
       }
 
       <mat-form-field appearance="outline" class="full-width">

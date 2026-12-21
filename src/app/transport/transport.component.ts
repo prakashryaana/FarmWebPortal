@@ -117,7 +117,6 @@ export class TransportComponent implements OnInit {
 
   receiveForm = new FormGroup({
     sealVerified: new FormControl<boolean>(true, [Validators.required]),
-    batchNumber: new FormControl(''),
     receivedAt: new FormControl(this.getNowDateTimeLocalString()),
     verifiedBy: new FormControl('')
   });
@@ -198,15 +197,6 @@ export class TransportComponent implements OnInit {
 
     this.generatedTransportIds.add(candidate.toUpperCase());
     return candidate;
-  }
-
-  generateBatchNumber(): string {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    const rand = Math.floor(1000 + Math.random() * 9000);
-    return `BATCH-${y}${m}${d}-${rand}`;
   }
 
   loadFactories(): void {
@@ -770,7 +760,6 @@ export class TransportComponent implements OnInit {
     this.factorySealPhotoUrl = record.sealPhotoAtFactory || '';
     this.receiveForm.reset({
       sealVerified: true,
-      batchNumber: record.batchNumber || this.generateBatchNumber(),
       receivedAt: this.getNowDateTimeLocalString(),
       verifiedBy: this.currentUserName || ''
     });
@@ -795,20 +784,10 @@ export class TransportComponent implements OnInit {
 
     const val = this.receiveForm.getRawValue();
     const sealVerified = Boolean(val.sealVerified);
-    const batchNumber = (val.batchNumber || '').trim();
-
-    if (sealVerified && !batchNumber) {
-      this.snackBar.open('Batch Number is required when seal is verified.', 'Close', {
-        duration: 3500,
-        panelClass: ['centered-warning-snackbar']
-      });
-      return;
-    }
 
     const payload: ReceiveTransportDto = {
       sealPhotoAtFactory: this.factorySealPhotoUrl,
       sealVerified,
-      batchNumber: sealVerified ? batchNumber : null,
       receivedAt: sealVerified ? this.toIsoDateTimeOrNull(val.receivedAt) : null,
       verifiedBy: (val.verifiedBy || '').trim() || null
     };
@@ -817,14 +796,17 @@ export class TransportComponent implements OnInit {
     this.isReceiving = true;
 
     this.transportService.receive(transportId, payload).subscribe({
-      next: () => {
+      next: (updated) => {
         this.isReceiving = false;
         this.closeReceiveModal();
+        const assignedBatch = updated?.batchNumber;
         this.snackBar.open(
-          sealVerified ? 'Transport received & seal verified!' : 'Seal verification recorded (not verified).',
+          sealVerified
+            ? `Transport received & seal verified!${assignedBatch ? ' Batch: ' + assignedBatch : ''}`
+            : 'Seal verification recorded (not verified).',
           'Close',
           {
-            duration: 3500,
+            duration: 4000,
             panelClass: [sealVerified ? 'centered-success-snackbar' : 'centered-warning-snackbar']
           }
         );
