@@ -1,0 +1,691 @@
+<div class="processing-page">
+  <!-- Hero Header -->
+  <header class="processing-hero">
+    <div class="hero-left">
+      <div class="hero-icon-badge">
+        <mat-icon>precision_manufacturing</mat-icon>
+      </div>
+      <div>
+        <h1 class="hero-title">Processing Management</h1>
+        <p class="hero-subtitle">Track received factory batches through processing, record weights, update status, and attach Curcumin Test Certificates.</p>
+      </div>
+    </div>
+
+    <div class="hero-metrics">
+      <div class="kpi-chip">
+        <span class="kpi-label">Total</span>
+        <span class="kpi-value">{{ totalCount }}</span>
+      </div>
+      <div class="kpi-chip kpi-amber">
+        <span class="kpi-label">In Progress</span>
+        <span class="kpi-value">{{ inProgressCount }}</span>
+      </div>
+      <div class="kpi-chip kpi-green">
+        <span class="kpi-label">Finished</span>
+        <span class="kpi-value">{{ finishedCount }}</span>
+      </div>
+      <div class="kpi-chip kpi-blue">
+        <span class="kpi-label">End Weight</span>
+        <span class="kpi-value">{{ totalEndWeight }} Kgs</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Add / Edit Processing Form Card -->
+  <section class="processing-card form-card">
+    <div class="card-header">
+      <div class="card-header-left">
+        <mat-icon class="section-icon">{{ editingProcessingId ? 'edit_note' : 'add_circle_outline' }}</mat-icon>
+        <div>
+          <h2 class="card-title">{{ editingProcessingId ? 'Edit Processing Record' : 'Add Batch for Processing' }}</h2>
+          <p class="card-subtitle">Select a factory-received batch number to keep traceability intact throughout processing.</p>
+        </div>
+      </div>
+
+      @if (editingProcessingId) {
+      <button mat-stroked-button type="button" class="cancel-edit-btn" (click)="resetForm()">
+        <mat-icon>close</mat-icon>
+        <span>Cancel Edit</span>
+      </button>
+      }
+    </div>
+
+    <form [formGroup]="processingForm" (ngSubmit)="onSubmit()" class="processing-form">
+      <!-- Row 1: Batch & Processing Date -->
+      <div class="form-section-label">Batch & Schedule</div>
+      <div class="form-grid two-col">
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Batch Number</mat-label>
+          <mat-select formControlName="batchNumber" required>
+            @if (isLoadingOptions || isLoadingList) {
+            <mat-option disabled>Loading received batches...</mat-option>
+            } @else if (availableBatchOptions.length === 0) {
+            <mat-option disabled>No available received factory batches</mat-option>
+            } @else {
+            @for (opt of availableBatchOptions; track opt.batchNumber) {
+            <mat-option [value]="opt.batchNumber">
+              {{ opt.batchNumber }} — {{ opt.farmName }} / {{ opt.cropName }} ({{ opt.factoryName }} • {{ opt.numberOfBags }} Bags)
+            </mat-option>
+            }
+            }
+          </mat-select>
+          @if (editingProcessingId) {
+          <mat-hint>Batch number stays intact with this processing record</mat-hint>
+          }
+          @if (processingForm.get('batchNumber')?.hasError('required')) {
+          <mat-error>Please select a received batch number</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Processing Date</mat-label>
+          <input matInput type="date" formControlName="processingDate" required />
+          @if (processingForm.get('processingDate')?.hasError('required')) {
+          <mat-error>Processing date is required</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <!-- Row 2: Start Date/Time & Start Weight -->
+      <div class="form-section-label">Start Details</div>
+      <div class="form-grid two-col">
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Start Date & Time</mat-label>
+          <input matInput type="datetime-local" formControlName="startDateTime" required />
+          @if (processingForm.get('startDateTime')?.hasError('required')) {
+          <mat-error>Start date & time is required</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Start Weight (Kgs)</mat-label>
+          <input matInput type="number" step="0.01" min="0" formControlName="startWeight" placeholder="Enter start weight" required />
+          @if (processingForm.get('startWeight')?.hasError('required')) {
+          <mat-error>Start weight is required</mat-error>
+          }
+          @if (processingForm.get('startWeight')?.hasError('min')) {
+          <mat-error>Start weight must be 0 or greater</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <!-- Actions -->
+      <div class="form-actions">
+        <button mat-raised-button color="primary" type="submit" class="btn-save" [disabled]="processingForm.invalid || isSaving">
+          @if (isSaving) {
+          <mat-progress-spinner diameter="18" mode="indeterminate" class="btn-spinner"></mat-progress-spinner>
+          } @else {
+          <mat-icon>{{ editingProcessingId ? 'save' : 'check_circle' }}</mat-icon>
+          }
+          <span>{{ isSaving ? 'Saving...' : (editingProcessingId ? 'Update Processing' : 'Save Processing Details') }}</span>
+        </button>
+
+        <button mat-stroked-button type="button" class="btn-reset" (click)="resetForm()" [disabled]="isSaving">
+          <mat-icon>refresh</mat-icon>
+          <span>Reset</span>
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Processing History Card -->
+  <section class="processing-card list-card">
+    <div class="card-header list-header">
+      <div class="card-header-left">
+        <mat-icon class="section-icon">history</mat-icon>
+        <div>
+          <h2 class="card-title">Processing History</h2>
+          <p class="card-subtitle">Track processing batches, update status to Finished, and view Curcumin Test Certificates.</p>
+        </div>
+      </div>
+
+      <div class="list-filters">
+        <button type="button" class="trace-lookup-btn" (click)="openTraceModal()" matTooltip="Trace any batch by Batch Number">
+          <mat-icon>account_tree</mat-icon>
+          <span>Trace Batch</span>
+        </button>
+
+        <div class="search-box">
+          <mat-icon class="search-icon">search</mat-icon>
+          <input type="text" [(ngModel)]="searchQuery" placeholder="Search batch, farm, crop, factory..." class="search-input" />
+        </div>
+
+        <select [(ngModel)]="statusFilter" class="filter-select" aria-label="Filter by status">
+          <option value="ALL">All Statuses</option>
+          <option value="In Progress">In Progress</option>
+          <option value="Finished">Finished</option>
+        </select>
+
+        <button type="button" class="refresh-icon-btn" (click)="loadProcessingRecords()" [disabled]="isLoadingList" matTooltip="Refresh records">
+          <mat-icon [class.spinning]="isLoadingList">refresh</mat-icon>
+        </button>
+      </div>
+    </div>
+
+    @if (isLoadingList) {
+    <div class="state-box">
+      <mat-progress-spinner diameter="36" mode="indeterminate"></mat-progress-spinner>
+      <p>Loading processing records...</p>
+    </div>
+    } @else if (filteredRecords.length === 0) {
+    <div class="state-box empty-state">
+      <mat-icon class="empty-icon">precision_manufacturing</mat-icon>
+      <h3>No Processing Records Yet</h3>
+      <p>Use the form above to start processing a received factory batch.</p>
+    </div>
+    } @else {
+    <!-- Desktop Table View -->
+    <div class="table-responsive desktop-processing-table">
+      <table class="processing-table">
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Batch Number</th>
+            <th>Processing Date</th>
+            <th>Start / Finish Time</th>
+            <th>Weight (Start → End)</th>
+            <th>Curcumin Certificate</th>
+            <th class="actions-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (record of filteredRecords; track record.processingId || record.id || $index) {
+          <tr>
+            <td>
+              <span class="status-pill" [class.status-finished]="record.status === 'Finished'" [class.status-progress]="record.status !== 'Finished'">
+                <mat-icon class="status-icon">{{ record.status === 'Finished' ? 'check_circle' : 'autorenew' }}</mat-icon>
+                <span>{{ record.status }}</span>
+              </span>
+            </td>
+            <td>
+              @if (getBatchContext(record.batchNumber); as ctx) {
+              <div class="cell-stack">
+                <button type="button" class="batch-badge batch-badge-btn" (click)="openTraceModal(record.batchNumber)" matTooltip="Click to trace full batch lineage">
+                  <span>{{ record.batchNumber }}</span>
+                </button>
+                @if (ctx.farmName !== '—') {
+                <span class="context-sub">{{ ctx.farmName }} • {{ ctx.cropName }}</span>
+                }
+                @if (ctx.factoryName !== '—') {
+                <span class="context-muted">{{ ctx.factoryName }}</span>
+                }
+              </div>
+              }
+            </td>
+            <td class="date-strong">{{ record.processingDate ? (record.processingDate | date: 'dd MMM yyyy') : '—' }}</td>
+            <td>
+              <div class="cell-stack">
+                <span class="time-line"><strong>Start:</strong> {{ record.startDateTime ? (record.startDateTime | date: 'dd MMM, h:mm a') : '—' }}</span>
+                <span class="time-line"><strong>Finish:</strong> {{ record.finishDateTime ? (record.finishDateTime | date: 'dd MMM, h:mm a') : '—' }}</span>
+              </div>
+            </td>
+            <td>
+              <div class="cell-stack">
+                <span class="weight-line">
+                  {{ record.startWeight }} Kgs → <strong>{{ record.endWeight != null ? (record.endWeight + ' Kgs') : '—' }}</strong>
+                </span>
+                @if (getRecoveryPercent(record); as recPct) {
+                <span class="recovery-pill">Recovery: {{ recPct }}</span>
+                }
+              </div>
+            </td>
+            <td>
+              @if (record.status === 'Finished' && record.curcuminTestCertificateUrl) {
+              <button type="button" class="cert-chip-btn"
+                (click)="openCertificate(record.curcuminTestCertificateUrl, 'Curcumin Test Certificate (' + record.batchNumber + ')')"
+                matTooltip="View / Download Curcumin Test Certificate">
+                <mat-icon>science</mat-icon>
+                <span>View Certificate</span>
+              </button>
+              } @else if (record.status === 'Finished') {
+              <button type="button" class="cert-chip-btn cert-missing" (click)="openStatusModal(record)" matTooltip="Upload Curcumin Test Certificate">
+                <mat-icon>upload_file</mat-icon>
+                <span>Upload Cert</span>
+              </button>
+              } @else {
+              <span class="muted-dash">After finish</span>
+              }
+            </td>
+            <td class="actions-col">
+              <div class="row-actions">
+                <button type="button" class="icon-action-btn trace-btn" (click)="openTraceModal(record.batchNumber)" matTooltip="Trace batch lineage">
+                  <mat-icon>account_tree</mat-icon>
+                </button>
+                <button type="button" class="icon-action-btn trace-btn" (click)="openBagTagModalForRecord(record)" matTooltip="Customize & print bag QR tags">
+                  <mat-icon>qr_code_2</mat-icon>
+                </button>
+                <button type="button" class="icon-action-btn status-btn" (click)="openStatusModal(record)"
+                  [matTooltip]="record.status === 'Finished' ? 'Update status / certificate' : 'Mark Finished & upload certificate'">
+                  <mat-icon>{{ record.status === 'Finished' ? 'published_with_changes' : 'task_alt' }}</mat-icon>
+                </button>
+                <button type="button" class="icon-action-btn edit-btn" (click)="editProcessing(record)" matTooltip="Edit processing">
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <button type="button" class="icon-action-btn delete-btn" (click)="deleteProcessing(record)" matTooltip="Delete processing">
+                  <mat-icon>delete_outline</mat-icon>
+                </button>
+              </div>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Mobile Card View -->
+    <div class="mobile-processing-cards">
+      @for (record of filteredRecords; track record.processingId || record.id || $index) {
+      <div class="mobile-proc-card">
+        <div class="mobile-card-top">
+          <div class="mobile-card-title">
+            <button type="button" class="batch-badge batch-badge-btn" (click)="openTraceModal(record.batchNumber)">
+              <span>{{ record.batchNumber }}</span>
+            </button>
+            <span class="status-pill" [class.status-finished]="record.status === 'Finished'" [class.status-progress]="record.status !== 'Finished'">
+              <mat-icon class="status-icon">{{ record.status === 'Finished' ? 'check_circle' : 'autorenew' }}</mat-icon>
+              <span>{{ record.status }}</span>
+            </span>
+          </div>
+          <div class="row-actions">
+            <button type="button" class="icon-action-btn trace-btn" (click)="openTraceModal(record.batchNumber)" aria-label="Trace batch">
+              <mat-icon>account_tree</mat-icon>
+            </button>
+            <button type="button" class="icon-action-btn trace-btn" (click)="openBagTagModalForRecord(record)" aria-label="Customize and print bag tags">
+              <mat-icon>qr_code_2</mat-icon>
+            </button>
+            <button type="button" class="icon-action-btn status-btn" (click)="openStatusModal(record)" aria-label="Update status">
+              <mat-icon>{{ record.status === 'Finished' ? 'published_with_changes' : 'task_alt' }}</mat-icon>
+            </button>
+            <button type="button" class="icon-action-btn edit-btn" (click)="editProcessing(record)" aria-label="Edit processing">
+              <mat-icon>edit</mat-icon>
+            </button>
+            <button type="button" class="icon-action-btn delete-btn" (click)="deleteProcessing(record)" aria-label="Delete processing">
+              <mat-icon>delete_outline</mat-icon>
+            </button>
+          </div>
+        </div>
+
+        @if (getBatchContext(record.batchNumber); as ctx) {
+          @if (ctx.farmName !== '—') {
+          <div class="mobile-context-line">{{ ctx.farmName }} • {{ ctx.cropName }} ({{ ctx.factoryName }})</div>
+          }
+        }
+
+        <div class="mobile-detail-grid">
+          <div class="mobile-detail-item">
+            <span class="mobile-detail-label">Processing Date</span>
+            <span class="mobile-detail-value strong">{{ record.processingDate ? (record.processingDate | date: 'dd MMM yyyy') : '—' }}</span>
+          </div>
+          <div class="mobile-detail-item">
+            <span class="mobile-detail-label">Weights</span>
+            <span class="mobile-detail-value strong">{{ record.startWeight }} → {{ record.endWeight != null ? (record.endWeight + ' Kgs') : '—' }}</span>
+            @if (getRecoveryPercent(record); as recPct) {
+            <span class="recovery-pill">Recovery: {{ recPct }}</span>
+            }
+          </div>
+          <div class="mobile-detail-item">
+            <span class="mobile-detail-label">Start Time</span>
+            <span class="mobile-detail-value">{{ record.startDateTime ? (record.startDateTime | date: 'dd MMM, h:mm a') : '—' }}</span>
+          </div>
+          <div class="mobile-detail-item">
+            <span class="mobile-detail-label">Finish Time</span>
+            <span class="mobile-detail-value">{{ record.finishDateTime ? (record.finishDateTime | date: 'dd MMM, h:mm a') : '—' }}</span>
+          </div>
+        </div>
+
+        @if (record.status === 'Finished') {
+        <div class="mobile-cert-footer">
+          @if (record.curcuminTestCertificateUrl) {
+          <button type="button" class="cert-chip-btn"
+            (click)="openCertificate(record.curcuminTestCertificateUrl, 'Curcumin Test Certificate (' + record.batchNumber + ')')">
+            <mat-icon>science</mat-icon>
+            <span>View Curcumin Certificate</span>
+          </button>
+          } @else {
+          <button type="button" class="cert-chip-btn cert-missing" (click)="openStatusModal(record)">
+            <mat-icon>upload_file</mat-icon>
+            <span>Upload Curcumin Certificate</span>
+          </button>
+          }
+        </div>
+        }
+      </div>
+      }
+    </div>
+    }
+  </section>
+</div>
+
+<!-- Quick Update Status & Curcumin Certificate Modal -->
+@if (statusModalRecord) {
+<div class="modal-backdrop" (click)="closeStatusModal()">
+  <div class="modal-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title-group">
+        <mat-icon class="modal-icon">task_alt</mat-icon>
+        <div>
+          <h3>Update Processing Status</h3>
+          <p>Batch: <strong>{{ statusModalRecord.batchNumber }}</strong> • Start Weight: {{ statusModalRecord.startWeight }} Kgs</p>
+        </div>
+      </div>
+      <button type="button" class="modal-close-btn" (click)="closeStatusModal()" aria-label="Close">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+
+    <form [formGroup]="statusForm" (ngSubmit)="submitStatusUpdate()" class="modal-body">
+      <div class="status-choice">
+        <span class="choice-label">Processing Status <span class="required-star">*</span></span>
+        <div class="choice-buttons">
+          <button type="button" class="choice-btn" [class.active-progress]="statusForm.get('status')?.value === 'In Progress'"
+            (click)="statusForm.patchValue({ status: 'In Progress' }); onModalStatusChange('In Progress')">
+            <mat-icon>autorenew</mat-icon>
+            <span>In Progress</span>
+          </button>
+          <button type="button" class="choice-btn" [class.active-finished]="statusForm.get('status')?.value === 'Finished'"
+            (click)="statusForm.patchValue({ status: 'Finished' }); onModalStatusChange('Finished')">
+            <mat-icon>check_circle</mat-icon>
+            <span>Finished</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="form-grid two-col">
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Finish Date & Time</mat-label>
+          <input matInput type="datetime-local" formControlName="finishDateTime" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>End Weight (Kgs)</mat-label>
+          <input matInput type="number" step="0.01" min="0" formControlName="endWeight" placeholder="Enter final weight" />
+          @if (statusForm.get('endWeight')?.hasError('min')) {
+          <mat-error>End weight must be 0 or greater</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <!-- Curcumin Test Certificate Upload (appears ONLY when Status === 'Finished') -->
+      @if (isModalFinished) {
+      <div class="cert-upload-box">
+        <div class="cert-box-header">
+          <div>
+            <span class="cert-box-title">
+              <mat-icon class="cert-title-icon">science</mat-icon>
+              Curcumin Test Certificate
+            </span>
+            <span class="cert-box-hint">Upload PDF, image, or lab test report</span>
+          </div>
+          <label class="upload-trigger-btn" [class.disabled]="isUploadingModalCert">
+            <input type="file" accept=".pdf,image/*,.doc,.docx" (change)="onModalCertificateSelected($event)" [disabled]="isUploadingModalCert" hidden />
+            @if (isUploadingModalCert) {
+            <mat-progress-spinner diameter="16" mode="indeterminate"></mat-progress-spinner>
+            <span>Uploading...</span>
+            } @else {
+            <mat-icon>upload_file</mat-icon>
+            <span>{{ modalCertificateUrl ? 'Replace' : 'Upload' }}</span>
+            }
+          </label>
+        </div>
+
+        @if (modalCertificateUrl) {
+        <div class="cert-preview-row">
+          @if (isImageFile(modalCertificateUrl)) {
+          <img [src]="resolveFileUrl(modalCertificateUrl)" alt="Curcumin test certificate" class="cert-thumb"
+            (click)="openCertificate(modalCertificateUrl, 'Curcumin Test Certificate')" />
+          } @else {
+          <div class="cert-doc-icon">
+            <mat-icon>description</mat-icon>
+          </div>
+          }
+          <div class="cert-file-info">
+            <span class="cert-file-name">{{ getFileName(modalCertificateUrl) }}</span>
+            <button type="button" class="cert-view-link" (click)="openCertificate(modalCertificateUrl, 'Curcumin Test Certificate')">
+              View / Download
+            </button>
+          </div>
+          <button type="button" class="icon-action-btn delete-btn" (click)="modalCertificateUrl = ''" aria-label="Remove">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+        }
+      </div>
+      }
+
+      <div class="modal-actions">
+        <button mat-stroked-button type="button" (click)="closeStatusModal()" [disabled]="isUpdatingStatus">Cancel</button>
+        <button mat-raised-button color="primary" type="submit" class="btn-save" [disabled]="isUpdatingStatus || isUploadingModalCert">
+          @if (isUpdatingStatus) {
+          <mat-progress-spinner diameter="18" mode="indeterminate" class="btn-spinner"></mat-progress-spinner>
+          } @else {
+          <mat-icon>check_circle</mat-icon>
+          }
+          <span>{{ isUpdatingStatus ? 'Updating...' : 'Save Status' }}</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+}
+
+<!-- Trace Batch Lineage Modal -->
+@if (showTraceModal) {
+<div class="modal-backdrop" (click)="closeTraceModal()">
+  <div class="modal-dialog trace-modal-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title-group">
+        <mat-icon class="modal-icon trace-modal-icon">account_tree</mat-icon>
+        <div>
+          <h3>Batch Traceability</h3>
+          <p>End-to-end lineage from farm origin to Curcumin Test Certificate.</p>
+        </div>
+      </div>
+      <button type="button" class="modal-close-btn" (click)="closeTraceModal()" aria-label="Close">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+
+    <div class="modal-body trace-modal-body">
+      <!-- Batch Search Bar -->
+      <div class="trace-search-row">
+        <input
+          type="text"
+          [(ngModel)]="traceBatchInput"
+          (keyup.enter)="submitTraceSearch()"
+          placeholder="Enter or paste Batch Number (e.g. BATCH-...)"
+          class="trace-search-input" />
+        <button type="button" class="trace-search-submit" (click)="submitTraceSearch()" [disabled]="isLoadingTrace">
+          <mat-icon>search</mat-icon>
+          <span>Trace</span>
+        </button>
+      </div>
+
+      @if (isLoadingTrace) {
+      <div class="state-box">
+        <mat-progress-spinner diameter="32" mode="indeterminate"></mat-progress-spinner>
+        <p>Tracing batch lineage...</p>
+      </div>
+      } @else if (traceError) {
+      <div class="trace-error-box">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ traceError }}</span>
+      </div>
+      } @else if (traceData) {
+      <div class="trace-batch-banner">
+        <div>
+          <span class="trace-banner-label">BATCH NUMBER</span>
+          <div class="trace-banner-code">{{ traceData.batchNumber }}</div>
+        </div>
+        @if (traceData.processing) {
+        <span class="status-pill" [class.status-finished]="traceData.processing.status === 'Finished'" [class.status-progress]="traceData.processing.status !== 'Finished'">
+          <mat-icon class="status-icon">{{ traceData.processing.status === 'Finished' ? 'check_circle' : 'autorenew' }}</mat-icon>
+          <span>{{ traceData.processing.status }}</span>
+        </span>
+        } @else if (traceData.transport?.received) {
+        <span class="status-pill status-progress">
+          <mat-icon class="status-icon">inventory_2</mat-icon>
+          <span>Received at Factory</span>
+        </span>
+        }
+      </div>
+
+      <div class="trace-timeline">
+        <!-- Step 1: Farm & Crop -->
+        <div class="trace-stage">
+          <div class="stage-dot stage-farm"><mat-icon>agriculture</mat-icon></div>
+          <div class="stage-card">
+            <div class="stage-title">1. Farm & Crop Origin</div>
+            @if (traceData.farm || traceData.crop) {
+            <div class="stage-grid">
+              <div><span class="st-lbl">Farm</span><span class="st-val">{{ traceData.farm?.farmName || '—' }}</span></div>
+              <div><span class="st-lbl">Owner</span><span class="st-val">{{ traceData.farm?.ownerName || '—' }}</span></div>
+              <div><span class="st-lbl">Location</span><span class="st-val">{{ formatFarmLocation(traceData) }}</span></div>
+              <div><span class="st-lbl">Crop</span><span class="st-val">{{ traceData.crop?.cropName || '—' }}</span></div>
+              <div><span class="st-lbl">Sowing Date</span><span class="st-val">{{ (traceData.harvest?.sowingDate || traceData.crop?.dateOfSowing) ? ((traceData.harvest?.sowingDate || traceData.crop?.dateOfSowing) | date: 'dd MMM yyyy') : '—' }}</span></div>
+            </div>
+            } @else {
+            <div class="stage-muted">Farm & crop details unavailable.</div>
+            }
+          </div>
+        </div>
+
+        <!-- Step 2: Harvest -->
+        <div class="trace-stage">
+          <div class="stage-dot stage-harvest"><mat-icon>eco</mat-icon></div>
+          <div class="stage-card">
+            <div class="stage-title">2. Harvest</div>
+            @if (traceData.harvest) {
+            <div class="stage-grid">
+              <div><span class="st-lbl">Harvest ID</span><span class="st-val mono">{{ traceData.harvest.harvestId || '—' }}</span></div>
+              <div><span class="st-lbl">Harvest Date</span><span class="st-val">{{ traceData.harvest.harvestDate ? (traceData.harvest.harvestDate | date: 'dd MMM yyyy') : '—' }}</span></div>
+              <div><span class="st-lbl">Actual Yield</span><span class="st-val">{{ traceData.harvest.yield != null ? (traceData.harvest.yield + ' Kgs') : '—' }}</span></div>
+              <div><span class="st-lbl">Est. Yield</span><span class="st-val">{{ traceData.harvest.estimatedYield != null ? (traceData.harvest.estimatedYield + ' Kgs') : '—' }}</span></div>
+              <div><span class="st-lbl">Harvested Bags</span><span class="st-val">{{ traceData.harvest.numberOfBags }} Bags</span></div>
+            </div>
+            } @else {
+            <div class="stage-muted">Harvest details unavailable.</div>
+            }
+          </div>
+        </div>
+
+        <!-- Step 3: Transport & Factory Receipt -->
+        <div class="trace-stage">
+          <div class="stage-dot stage-transport"><mat-icon>local_shipping</mat-icon></div>
+          <div class="stage-card">
+            <div class="stage-title">3. Transport & Factory Receipt</div>
+            @if (traceData.transport) {
+            <div class="stage-grid">
+              <div><span class="st-lbl">Factory</span><span class="st-val">{{ traceData.factory?.name || '—' }}@if (traceData.factory?.location) { ({{ traceData.factory?.location }}) }</span></div>
+              <div><span class="st-lbl">Vehicle</span><span class="st-val mono">{{ traceData.transport.vehicleNumber || '—' }}</span></div>
+              <div><span class="st-lbl">Bags Dispatched</span><span class="st-val">{{ traceData.transport.numberOfBags }} Bags</span></div>
+              <div><span class="st-lbl">Dispatched At</span><span class="st-val">{{ traceData.transport.dispatchedAt ? (traceData.transport.dispatchedAt | date: 'dd MMM yyyy, h:mm a') : '—' }}</span></div>
+              <div><span class="st-lbl">Received At</span><span class="st-val">{{ traceData.transport.receivedAt ? (traceData.transport.receivedAt | date: 'dd MMM yyyy, h:mm a') : '—' }}</span></div>
+              <div><span class="st-lbl">Verified By</span><span class="st-val">{{ traceData.transport.verifiedByName || traceData.transport.verifiedBy || '—' }}</span></div>
+            </div>
+
+            @if (traceData.transport.loadedPhotoUrls.length > 0 || traceData.transport.dispatchSealPhotoUrl || traceData.transport.sealPhotoAtFactory) {
+            <div class="trace-photos-row">
+              @for (url of traceData.transport.loadedPhotoUrls; track $index) {
+              <button type="button" class="trace-chip-btn" (click)="openCertificate(url, 'Proof Of Load #' + ($index + 1))">
+                <mat-icon>photo_library</mat-icon>
+                <span>Proof Of Load {{ traceData.transport.loadedPhotoUrls.length > 1 ? '#' + ($index + 1) : '' }}</span>
+              </button>
+              }
+              @if (traceData.transport.dispatchSealPhotoUrl) {
+              <button type="button" class="trace-chip-btn chip-amber" (click)="openCertificate(traceData.transport.dispatchSealPhotoUrl, 'Dispatch Seal')">
+                <mat-icon>lock</mat-icon>
+                <span>Dispatch Seal</span>
+              </button>
+              }
+              @if (traceData.transport.sealPhotoAtFactory) {
+              <button type="button" class="trace-chip-btn chip-green" (click)="openCertificate(traceData.transport.sealPhotoAtFactory, 'Factory Seal')">
+                <mat-icon>verified</mat-icon>
+                <span>Factory Seal</span>
+              </button>
+              }
+            </div>
+            }
+            } @else {
+            <div class="stage-muted">Transport & receipt details unavailable.</div>
+            }
+          </div>
+        </div>
+
+        <!-- Step 4: Processing & Curcumin Certificate -->
+        <div class="trace-stage">
+          <div class="stage-dot stage-processing"><mat-icon>precision_manufacturing</mat-icon></div>
+          <div class="stage-card">
+            <div class="stage-title">4. Processing & Quality Certificate</div>
+            @if (traceData.processing) {
+            <div class="stage-grid">
+              <div><span class="st-lbl">Processing ID</span><span class="st-val mono">{{ traceData.processing.processingId || '—' }}</span></div>
+              <div><span class="st-lbl">Processing Date</span><span class="st-val">{{ traceData.processing.processingDate ? (traceData.processing.processingDate | date: 'dd MMM yyyy') : '—' }}</span></div>
+              <div><span class="st-lbl">Start Time</span><span class="st-val">{{ traceData.processing.startDateTime ? (traceData.processing.startDateTime | date: 'dd MMM yyyy, h:mm a') : '—' }}</span></div>
+              <div><span class="st-lbl">Finish Time</span><span class="st-val">{{ traceData.processing.finishDateTime ? (traceData.processing.finishDateTime | date: 'dd MMM yyyy, h:mm a') : '—' }}</span></div>
+              <div>
+                <span class="st-lbl">Weight (Start → End)</span>
+                <span class="st-val">
+                  {{ traceData.processing.startWeight }} Kgs → {{ traceData.processing.endWeight != null ? (traceData.processing.endWeight + ' Kgs') : '—' }}
+                  @if (traceData.processing.recoveryPercent != null) {
+                  <span class="recovery-pill">({{ traceData.processing.recoveryPercent }}%)</span>
+                  }
+                </span>
+              </div>
+            </div>
+
+            <div class="trace-photos-row">
+              @if (traceData.processing.status === 'Finished' && traceData.processing.curcuminTestCertificateUrl) {
+              <button type="button" class="cert-chip-btn"
+                (click)="openCertificate(traceData.processing.curcuminTestCertificateUrl, 'Curcumin Test Certificate (' + traceData.batchNumber + ')')">
+                <mat-icon>science</mat-icon>
+                <span>View Curcumin Test Certificate</span>
+              </button>
+              } @else if (traceData.processing.status === 'Finished') {
+              <span class="stage-muted">Finished — Curcumin Test Certificate not uploaded yet.</span>
+              } @else {
+              <span class="stage-muted">Processing is still In Progress.</span>
+              }
+            </div>
+            } @else {
+            <div class="stage-muted">Not added to processing yet.</div>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-actions trace-modal-actions">
+        <button mat-stroked-button type="button" (click)="openBagTagModalFromTrace()">
+          <mat-icon>qr_code_2</mat-icon>
+          <span>Customize & Print Bag Tags</span>
+        </button>
+        <button mat-raised-button color="primary" type="button" class="btn-save" (click)="closeTraceModal()">
+          <span>Close</span>
+        </button>
+      </div>
+      } @else {
+      <div class="stage-muted trace-empty-hint">
+        Enter a Batch Number above to view its full Farm → Harvest → Transport → Processing lineage.
+      </div>
+      }
+    </div>
+  </div>
+</div>
+}
+
+<!-- Customize & Print Bag QR Tags Modal -->
+<app-bag-tag-modal [info]="bagTagModalInfo" (closed)="closeBagTagModal()"></app-bag-tag-modal>
+
+<!-- Image Preview Lightbox -->
+@if (previewImageUrl) {
+<div class="modal-backdrop lightbox-backdrop" (click)="closeImagePreview()">
+  <div class="lightbox-content" (click)="$event.stopPropagation()">
+    <div class="lightbox-header">
+      <span>{{ previewImageCaption }}</span>
+      <button type="button" class="modal-close-btn" (click)="closeImagePreview()" aria-label="Close image">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+    <img [src]="previewImageUrl" [alt]="previewImageCaption" class="lightbox-img" />
+  </div>
+</div>
+}

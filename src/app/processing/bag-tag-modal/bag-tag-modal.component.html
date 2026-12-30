@@ -1,0 +1,160 @@
+@if (info) {
+<div class="modal-backdrop" (click)="close()">
+  <div class="modal-dialog bag-tag-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title-group">
+        <mat-icon class="modal-icon">qr_code_2</mat-icon>
+        <div>
+          <h3>Customize & Print Bag QR Tags</h3>
+          <p>
+            Batch: <strong>{{ info.batchNumber }}</strong>
+            @if (info.totalBatchEndWeight) {
+            <span> • End Weight: <strong>{{ info.totalBatchEndWeight }} Kgs</strong></span>
+            }
+          </p>
+        </div>
+      </div>
+      <button type="button" class="modal-close-btn" (click)="close()" aria-label="Close">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <!-- Quick Pack Size Presets (great for repacking into smaller bags after processing) -->
+      <div class="preset-section">
+        <span class="field-label">
+          Quick Bag / Pack Size
+          @if (info.totalBatchEndWeight) {
+          <span class="hint-inline">(auto-calculates tag count from {{ info.totalBatchEndWeight }} Kgs end weight)</span>
+          }
+        </span>
+        <div class="preset-chips">
+          @for (p of packPresets; track p.label) {
+          <button
+            type="button"
+            class="preset-chip"
+            [class.active]="netWeightPerBag === p.weight && netWeightUnit === p.unit"
+            (click)="applyPackPreset(p)">
+            {{ p.label }}
+          </button>
+          }
+        </div>
+      </div>
+
+      <!-- Custom Inputs Grid -->
+      <div class="custom-grid">
+        <label class="custom-field">
+          <span class="field-label">Net Weight / Bag (Optional)</span>
+          <div class="weight-input-group">
+            <input
+              type="number"
+              min="0"
+              step="any"
+              [(ngModel)]="netWeightPerBag"
+              (ngModelChange)="onNetWeightChanged()"
+              placeholder="e.g. 5"
+              class="text-input" />
+            <select [(ngModel)]="netWeightUnit" (ngModelChange)="onNetWeightChanged()" class="unit-select" aria-label="Weight unit">
+              <option value="Kgs">Kgs</option>
+              <option value="g">g</option>
+            </select>
+          </div>
+        </label>
+
+        <label class="custom-field">
+          <span class="field-label">Number of Tags to Print *</span>
+          <input
+            type="number"
+            min="1"
+            max="500"
+            step="1"
+            [(ngModel)]="numberOfBags"
+            class="text-input" />
+        </label>
+
+        <label class="custom-field">
+          <span class="field-label">Start Bag #</span>
+          <input
+            type="number"
+            min="1"
+            step="1"
+            [(ngModel)]="startBagNumber"
+            class="text-input" />
+        </label>
+
+        <label class="custom-field">
+          <span class="field-label">{{ info.isProcessed ? 'Packed Date' : 'Received Date' }}</span>
+          <input type="date" [(ngModel)]="packedDate" class="text-input" />
+        </label>
+
+        <label class="custom-field span-2">
+          <span class="field-label">Tag Header Title</span>
+          <input type="text" [(ngModel)]="labelTitle" maxlength="32" placeholder="e.g. EAZYGROW PROCESSED BAG" class="text-input" />
+        </label>
+      </div>
+
+      <!-- Layout Choice -->
+      <div class="layout-section">
+        <span class="field-label">Sticker Size / Sheet Layout</span>
+        <div class="layout-toggle">
+          <button type="button" class="layout-btn" [class.active]="layout === 'standard'" (click)="layout = 'standard'">
+            <mat-icon>grid_view</mat-icon>
+            <span>Standard Bags (2×5 • 10/page)</span>
+          </button>
+          <button type="button" class="layout-btn" [class.active]="layout === 'compact'" (click)="layout = 'compact'">
+            <mat-icon>apps</mat-icon>
+            <span>Small Bags (3×7 • 21/page)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Tag Preview -->
+      <div class="preview-wrapper">
+        <span class="field-label">Live Tag Preview</span>
+        <div class="bag-tag-preview-card" [class.compact-preview]="layout === 'compact'">
+          @if (qrPreviewUrl) {
+          <img [src]="qrPreviewUrl" alt="Batch QR Code" class="bag-tag-qr-img" />
+          }
+          <div class="bag-tag-preview-info">
+            <div class="bag-tag-preview-top">
+              <span class="bag-tag-brand">{{ labelTitle || 'EAZYGROW BATCH TAG' }}</span>
+              <span class="bag-tag-range">{{ previewBagBadge }}</span>
+            </div>
+            <div class="bag-tag-batch-code">{{ info.batchNumber }}</div>
+            @if (netWeightPerBag && netWeightPerBag > 0) {
+            <span class="bag-tag-weight-pill">Net Wt: {{ netWeightPerBag }} {{ netWeightUnit }}</span>
+            }
+            <div class="bag-tag-meta"><strong>Origin:</strong> {{ info.farmName || '—' }} • {{ info.cropName || '—' }}</div>
+            <div class="bag-tag-meta"><strong>Factory:</strong> {{ info.factoryName || '—' }}</div>
+            <div class="bag-tag-meta">
+              <strong>{{ info.isProcessed ? 'Packed' : 'Rcvd' }}:</strong>
+              {{ packedDate ? (packedDate | date: 'dd MMM yyyy') : '—' }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="bag-tag-summary">
+        Will generate <strong>{{ safeCount }}</strong> {{ safeCount === 1 ? 'tag' : 'tags' }}
+        (<code>#{{ safeStart }}</code> to <code>#{{ endBagNumber }}</code>)
+        @if (totalCalculatedWeightLabel) {
+        <span> • Total Packed Weight: <strong>{{ totalCalculatedWeightLabel }}</strong></span>
+        }.
+        Every QR links back to <code>{{ info.batchNumber }}</code>.
+      </p>
+
+      <div class="modal-actions">
+        <button mat-stroked-button type="button" (click)="close()">Cancel</button>
+        <button mat-stroked-button type="button" (click)="downloadPdf()">
+          <mat-icon>picture_as_pdf</mat-icon>
+          <span>Download PDF</span>
+        </button>
+        <button mat-raised-button color="primary" type="button" class="btn-print-primary" (click)="printSheet()">
+          <mat-icon>print</mat-icon>
+          <span>Print {{ safeCount }} {{ safeCount === 1 ? 'Tag' : 'Tags' }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+}

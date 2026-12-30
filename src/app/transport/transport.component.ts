@@ -28,6 +28,8 @@ import {
   UpdateTransportDto
 } from './transport.model';
 import { TransportService } from './transport.service';
+import { BatchBagLabelInfo } from '../processing/batch-qr-label.service';
+import { BagTagModalComponent } from '../processing/bag-tag-modal/bag-tag-modal.component';
 
 interface FarmLookupItem {
   farmId: string;
@@ -50,7 +52,8 @@ interface FarmLookupItem {
     MatIconModule,
     MatTooltipModule,
     MatProgressSpinnerModule,
-    MatSnackBarModule
+    MatSnackBarModule,
+    BagTagModalComponent
   ],
   templateUrl: './transport.component.html',
   styleUrl: './transport.component.css'
@@ -106,6 +109,9 @@ export class TransportComponent implements OnInit {
   // Image Lightbox Modal
   previewImageUrl: string | null = null;
   previewImageCaption = '';
+
+  // Printable Bag QR Tags Modal
+  bagTagModalInfo: BatchBagLabelInfo | null = null;
 
   private generatedTransportIds = new Set<string>();
 
@@ -844,18 +850,24 @@ export class TransportComponent implements OnInit {
     this.transportService.receive(transportId, payload).subscribe({
       next: (updated) => {
         this.isReceiving = false;
+        const receivedCopy = { ...this.receivingTransport!, ...(updated || {}) };
         this.closeReceiveModal();
         const assignedBatch = updated?.batchNumber;
-        this.snackBar.open(
+        const snackRef = this.snackBar.open(
           sealVerified
             ? `Transport received & seal verified!${assignedBatch ? ' Batch: ' + assignedBatch : ''}`
             : 'Seal verification recorded (not verified).',
-          'Close',
+          sealVerified && assignedBatch ? 'Print Bag Tags' : 'Close',
           {
-            duration: 4000,
+            duration: sealVerified && assignedBatch ? 6500 : 4000,
             panelClass: [sealVerified ? 'centered-success-snackbar' : 'centered-warning-snackbar']
           }
         );
+        if (sealVerified && assignedBatch) {
+          snackRef.onAction().subscribe(() => {
+            this.openBagTagModal(receivedCopy);
+          });
+        }
         this.loadTransports();
       },
       error: (err) => {
@@ -869,6 +881,29 @@ export class TransportComponent implements OnInit {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  // ==================== PRINTABLE BAG QR TAGS ====================
+
+  openBagTagModal(record: Transport): void {
+    if (!record.batchNumber) return;
+    const hs = this.getHarvestSummaryForRecord(record.harvestId);
+    const fac = this.getFactoryLabel(record.factoryId);
+    this.bagTagModalInfo = {
+      batchNumber: record.batchNumber,
+      numberOfBags: Math.max(1, Number(record.numberOfBags) || 1),
+      farmName: hs.farmName,
+      cropName: hs.cropName,
+      factoryName: fac.name,
+      vehicleNumber: record.vehicleNumber,
+      receivedAt: record.receivedAt,
+      isProcessed: false,
+      layout: 'standard'
+    };
+  }
+
+  closeBagTagModal(): void {
+    this.bagTagModalInfo = null;
   }
 
   // ==================== QUICK ADD FACTORY (ADMIN) ====================

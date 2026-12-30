@@ -76,6 +76,7 @@ export class SidebarComponent {
         { label: 'actions.viewActions', route: '/view-actions', icon: 'list' },
         { label: 'navigation.harvest', route: '/harvest', icon: 'eco' },
         { label: 'navigation.transport', route: '/transport', icon: 'local_shipping' },
+        { label: 'navigation.processing', route: '/processing', icon: 'precision_manufacturing' },
         { label: 'navigation.manageFertilizerInventory', route: '/fertilizer-inventory', icon: 'grain' },
         { label: 'navigation.manageDiseaseControlInventory', route: '/disease-control-inventory', icon: 'medical_services' }
       ];
@@ -95,6 +96,7 @@ export class SidebarComponent {
         { label: 'actions.viewActions', route: '/view-actions', icon: 'list' },
         { label: 'navigation.harvest', route: '/harvest', icon: 'eco' },
         { label: 'navigation.transport', route: '/transport', icon: 'local_shipping' },
+        { label: 'navigation.processing', route: '/processing', icon: 'precision_manufacturing' },
         // {
         //   label: 'Manage',
         //   icon: 'settings',

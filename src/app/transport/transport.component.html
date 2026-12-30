@@ -402,6 +402,10 @@
                 <button type="button" class="icon-action-btn receive-btn" (click)="openReceiveModal(record)" matTooltip="Receive & verify at factory">
                   <mat-icon>fact_check</mat-icon>
                 </button>
+                } @else if (record.batchNumber) {
+                <button type="button" class="icon-action-btn qr-btn" (click)="openBagTagModal(record)" matTooltip="Print Bag QR Tags">
+                  <mat-icon>qr_code_2</mat-icon>
+                </button>
                 }
                 <button type="button" class="icon-action-btn edit-btn" (click)="editTransport(record)" matTooltip="Edit transport">
                   <mat-icon>edit</mat-icon>
@@ -435,6 +439,10 @@
             @if (!record.received) {
             <button type="button" class="icon-action-btn receive-btn" (click)="openReceiveModal(record)" aria-label="Receive at factory">
               <mat-icon>fact_check</mat-icon>
+            </button>
+            } @else if (record.batchNumber) {
+            <button type="button" class="icon-action-btn qr-btn" (click)="openBagTagModal(record)" aria-label="Print Bag QR Tags">
+              <mat-icon>qr_code_2</mat-icon>
             </button>
             }
             <button type="button" class="icon-action-btn edit-btn" (click)="editTransport(record)" aria-label="Edit transport">
@@ -680,6 +688,9 @@
   </div>
 </div>
 }
+
+<!-- Printable Bag QR Tags Modal -->
+<app-bag-tag-modal [info]="bagTagModalInfo" (closed)="closeBagTagModal()"></app-bag-tag-modal>
 
 <!-- Image Preview Lightbox -->
 @if (previewImageUrl) {
